@@ -11,6 +11,7 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "knip": "6.53.0"
   }
 }

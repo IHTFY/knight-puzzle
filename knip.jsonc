@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Vendored third-party scripts loaded by index.html.
+  "ignoreFiles": [
+    "chessboard.js",
+    "jquery.min.js"
+  ]
+}
