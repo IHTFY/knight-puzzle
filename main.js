@@ -415,7 +415,7 @@ function updateStatsDisplay() {
       .slice(1, targetCount + 1)
       .map((stat) => Math.max(0, Number(stat.split) || 0)),
   );
-  const { median, threshold } = analyzeSplits(stats.slice(1, targetCount + 1));
+  const { threshold } = analyzeSplits(stats.slice(1, targetCount + 1));
   statsDisplay.innerHTML = stats
     .slice(1)
     .map((stat, i) => {
@@ -817,12 +817,6 @@ function flowCurves(points) {
 function curveCommand(c) {
   return `C ${c[1].x} ${c[1].y} ${c[2].x} ${c[2].y} ${c[3].x} ${c[3].y}`;
 }
-function flowPath(points) {
-  return (
-    `M ${points[0].x} ${points[0].y} ` +
-    flowCurves(points).map(curveCommand).join(' ')
-  );
-}
 function cubicPoint(c, t) {
   const u = 1 - t,
     a = u * u * u,
@@ -1096,7 +1090,7 @@ helpCarousel.addEventListener('scroll', () => {
   );
 });
 function helpKeys(e) {
-  let next = helpStep;
+  let next;
   if (e.key === 'ArrowRight') next = Math.min(2, helpStep + 1);
   else if (e.key === 'ArrowLeft') next = Math.max(0, helpStep - 1);
   else if (e.key === 'Home') next = 0;
@@ -1152,7 +1146,7 @@ const statTip = document.getElementById('statTip');
 let tipOwner = null,
   tipPinned = false;
 function statExplanation(key) {
-  const { median, threshold } = analyzeSplits(stats.slice(1, targetCount + 1));
+  const { threshold } = analyzeSplits(stats.slice(1, targetCount + 1));
   const copy = {
     square: [
       'Square',
