@@ -19,7 +19,7 @@
     "**/*.js",
     "**/*.cjs",
     "**/*.mjs",
-    "types/**/*.d.ts"
+    "**/*.ts"
   ],
   "exclude": [
     ".local",

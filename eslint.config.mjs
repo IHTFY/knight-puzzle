@@ -20,13 +20,6 @@ export default defineConfig(
   sonarjsConfigs.recommended,
   {
     languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-        ...globals.serviceworker,
-        $: 'readonly',
-        Chessboard: 'readonly',
-      },
       parserOptions: {
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
@@ -48,10 +41,59 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.{js,cjs,mjs}'],
-    rules: {
-      // TypeScript `as`/`<T>` assertion syntax does not exist in plain JS (JS casts use JSDoc `@type`).
-      '@typescript-eslint/consistent-type-assertions': 'off',
+    files: ['main.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        $: 'readonly',
+        Chessboard: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['service-worker.js'],
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+  },
+  {
+    files: ['eslint.config.mjs', 'playwright.config.js', 'scripts/**/*.cjs', 'tests/*.cjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  {
+    files: ['tests/browser/**/*.cjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    // Page global from main.js read inside page.evaluate().
+    files: ['tests/browser/launch.spec.cjs'],
+    languageOptions: {
+      globals: {
+        firstInput: 'readonly',
+      },
+    },
+  },
+  {
+    // Page globals from main.js called inside page.evaluate().
+    files: ['tests/browser/results-ad.spec.cjs'],
+    languageOptions: {
+      globals: {
+        inQVision: 'readonly',
+        legalKnight: 'readonly',
+        moveTo: 'readonly',
+        targets: 'readonly',
+      },
     },
   },
   {
@@ -92,7 +134,10 @@ export default defineConfig(
       'tests/service-worker.test.cjs',
     ],
     rules: {
-      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': 'allow-with-description' }],
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-nocheck': 'allow-with-description', minimumDescriptionLength: 10 },
+      ],
     },
   },
   // Existing ESLint violators listed by file with only the rules each file breaks, tracked in #ISSUE.
@@ -193,7 +238,6 @@ export default defineConfig(
       '@typescript-eslint/restrict-plus-operands': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
       '@typescript-eslint/unbound-method': 'off',
-      'no-undef': 'off',
       'sonarjs/no-fixed-wait-in-tests': 'off',
     },
   },
@@ -218,7 +262,6 @@ export default defineConfig(
       '@typescript-eslint/restrict-plus-operands': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
       'max-depth': 'off',
-      'no-undef': 'off',
       'sonarjs/cognitive-complexity': 'off',
       'sonarjs/no-fixed-wait-in-tests': 'off',
       'sonarjs/prefer-specific-assertions': 'off',
