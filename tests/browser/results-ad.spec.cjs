@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #42
 const { test, expect } = require('@playwright/test');
 
 // Stands in for the shared loader (a stored token counts as a valid ad-free purchase): fills a box with a unit of the size it asks for, after a short wait.

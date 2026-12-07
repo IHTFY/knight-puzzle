@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #42
 const { expect } = require('@playwright/test');
 
 const CONTROLS = ['.metric', '#showTarget', '#showTimer', '#queenVision', '#knightVision', '#showRoute', '#rewind', '#reset', '#statsButton'];
