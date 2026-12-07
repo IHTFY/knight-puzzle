@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    ".local",
+    "node_modules",
+    "playwright-report",
+    "test-results",
+    "chessboard.js",
+    "jquery.min.js",
+    // TODO(strict-lint issue): existing JS files with checkJs type errors to clear one at a time.
+    "main.js",
+    "scripts/stamp-service-worker.cjs",
+    "service-worker.js",
+    "tests/ads.test.cjs",
+    "tests/browser/ad-rail.spec.cjs",
+    // Requires tests/browser/fit.cjs, which pulls fit.cjs back into the type-check program.
+    "tests/browser/controls-fit.spec.cjs",
+    "tests/browser/fit.cjs",
+    "tests/browser/large-text.spec.cjs",
+    "tests/browser/launch.spec.cjs",
+    "tests/browser/render-once.spec.cjs",
+    "tests/browser/results-ad.spec.cjs",
+    "tests/game.test.cjs",
+    "tests/service-worker.test.cjs"
+  ]
+}
