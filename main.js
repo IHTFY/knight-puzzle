@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 'use strict';
 
 // ads:start

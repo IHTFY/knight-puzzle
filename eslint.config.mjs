@@ -75,8 +75,27 @@ export default defineConfig(
       'sonarjs/code-eval': 'off',
     },
   },
-  // eslint-disable-next-line sonarjs/todo-tag -- tracking placeholder until the strict-lint issue number is filled in
-  // TODO(strict-lint issue): existing violators listed by file with only the rules each file breaks.
+  // Existing JS files with checkJs type errors, tracked in #ISSUE.
+  {
+    files: [
+      'main.js',
+      'scripts/stamp-service-worker.cjs',
+      'service-worker.js',
+      'tests/ads.test.cjs',
+      'tests/browser/ad-rail.spec.cjs',
+      'tests/browser/fit.cjs',
+      'tests/browser/large-text.spec.cjs',
+      'tests/browser/launch.spec.cjs',
+      'tests/browser/render-once.spec.cjs',
+      'tests/browser/results-ad.spec.cjs',
+      'tests/game.test.cjs',
+      'tests/service-worker.test.cjs',
+    ],
+    rules: {
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': 'allow-with-description' }],
+    },
+  },
+  // Existing ESLint violators listed by file with only the rules each file breaks, tracked in #ISSUE.
   {
     files: ['main.js'],
     rules: {

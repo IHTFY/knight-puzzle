@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "lint": "eslint . && knip",
-    "typecheck": "tsc -p tsconfig.check.json --noEmit",
+    "typecheck": "tsc --noEmit",
     "test": "node --test",
     "check": "node --check main.js && node --check service-worker.js && node --check scripts/stamp-service-worker.cjs && npm run lint && npm run typecheck && node --test && playwright test",
     "stamp": "node scripts/stamp-service-worker.cjs",
@@ -19,7 +19,7 @@
     "eslint": "10.16.0",
     "eslint-plugin-sonarjs": "4.2.3",
     "globals": "17.15.0",
-    "knip": "6.53.0",
+    "knip": "6.52.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
   }
