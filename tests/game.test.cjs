@@ -168,7 +168,6 @@ test('rejects illegal, attacked, and off-board drops and prevents moving the que
 
 test('complete a tour, freeze final results, then reset and start again', () => {
   const g = game();
-  g.run('config.onDragMove()');
   let source = safe[0];
   let moves = 0;
   for (const target of safe.slice(1)) {
@@ -194,12 +193,13 @@ test('complete a tour, freeze final results, then reset and start again', () => 
   assert.equal(g.run('targetCount'), 35);
   assert.equal(g.run('moveCount'), moves);
   assert.equal(g.intervals.size, 0);
-  const finalTime = new Date(moves * 1100).toISOString().slice(11, 19);
+  // The clock starts on the first legal move, so it misses that move's step.
+  const finalTime = new Date((moves - 1) * 1100).toISOString().slice(11, 19);
   assert.equal(g.element('timerDisplay').textContent, finalTime);
   g.advance(5000);
   assert.equal(g.run("config.onDrop('a1', 'c2')"), 'snapback');
   assert.equal(g.run("config.onDragStart('a1', 'wN')"), false);
-  g.run('config.onDragMove()');
+  assert.equal(g.run('config.onDragMove'), undefined);
   assert.equal(g.intervals.size, 0);
   assert.equal(g.run('moveCount'), moves);
   assert.equal(g.element('timerDisplay').textContent, finalTime);
@@ -217,7 +217,6 @@ test('complete a tour, freeze final results, then reset and start again', () => 
 });
 
 function finishTour(g) {
-  g.run('config.onDragMove()');
   let source = safe[0];
   for (const target of safe.slice(1)) {
     for (const destination of path(source, target)) {
@@ -264,7 +263,6 @@ test('resetting from the results screen brings the board back', () => {
 
 test('a reset during the pause after the last move keeps the results away', () => {
   const g = game();
-  g.run('config.onDragMove()');
   let source = safe[0];
   for (const target of safe.slice(1))
     for (const destination of path(source, target)) {

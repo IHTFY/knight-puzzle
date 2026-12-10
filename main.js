@@ -613,7 +613,6 @@ const config = {
     // A beat to see the last move before the board gives way to the results.
     if (finished) setTimeout(() => finished && showSolved(), SOLVED_DELAY_MS);
   },
-  onDragMove: startTimer,
 };
 const board = Chessboard('board', config);
 renderHighlights();
