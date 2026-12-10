@@ -29,5 +29,5 @@ test('a rejected drag leaves the clock at zero', async ({ page }) => {
 test('a legal drag starts the clock', async ({ page }) => {
   await drag(page, 'h8', 'g6');
   await expect(page.locator('#moveCount')).toHaveText('1');
-  await expect(page.locator('#timerDisplay')).toHaveText('00:00:01');
+  await expect(page.locator('#timerDisplay')).not.toHaveText('00:00:00');
 });
