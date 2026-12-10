@@ -1,0 +1,128 @@
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ context, page }) => {
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1:8766(?:\/|$))/, (route) => route.abort());
+  await page.goto('/');
+});
+
+function square(page, name) {
+  return page.locator(`#board [data-square="${name}"]`);
+}
+
+function knight(page, name) {
+  return square(page, name).locator('img[data-piece="wN"]');
+}
+
+function ghost(page) {
+  return page.locator('body > img.piece-417db');
+}
+
+async function center(locator) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+async function holdMouseDrag(page, source, target) {
+  const from = await center(knight(page, source));
+  const to = await center(square(page, target));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y);
+  await expect(ghost(page)).toBeVisible();
+}
+
+async function expectFreshRun(page) {
+  await expect(page.locator('#moveCount')).toHaveText('0');
+  await expect(page.locator('#timerDisplay')).toHaveText('00:00:00');
+  expect(await page.evaluate(() => t_start)).toBeNull();
+  await expect(ghost(page)).toBeHidden();
+  await expect(knight(page, 'h8')).toBeVisible();
+}
+
+test('confirming Reset while holding a drag discards the release', async ({ page }) => {
+  await square(page, 'g6').click();
+  await square(page, 'h8').click();
+  await expect(page.locator('#moveCount')).toHaveText('2');
+
+  await holdMouseDrag(page, 'h8', 'g6');
+
+  await page.locator('#reset').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cancelReset')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#confirmReset')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#resetConfirm')).toBeHidden();
+  await page.mouse.up();
+
+  await expectFreshRun(page);
+});
+
+test('Rewind discards a held drag and keeps the timer running', async ({ page }) => {
+  await square(page, 'g6').click();
+  await square(page, 'h8').click();
+  const startedAt = await page.evaluate(() => t_start);
+  expect(startedAt).not.toBeNull();
+  await holdMouseDrag(page, 'h8', 'g6');
+
+  await page.locator('#rewind').focus();
+  await page.keyboard.press('Enter');
+  await page.mouse.up();
+
+  await expect(page.locator('#undoCount')).toHaveText('1');
+  await expect(page.locator('#moveCount')).toHaveText('0');
+  await expect(knight(page, 'h8')).toBeVisible();
+  await expect(ghost(page)).toBeHidden();
+  expect(await page.evaluate(() => t_start)).toBe(startedAt);
+});
+
+test('a keyboard move cancels a held drag', async ({ page }) => {
+  await square(page, 'g6').click();
+  await holdMouseDrag(page, 'g6', 'e7');
+
+  await square(page, 'h8').focus();
+  await page.keyboard.press('Enter');
+  await expect(ghost(page)).toBeHidden();
+  await page.mouse.up();
+
+  await expect(knight(page, 'h8')).toBeVisible();
+  await expect(page.locator('#moveCount')).toHaveText('2');
+});
+
+test('window blur cancels a held mouse drag', async ({ page }) => {
+  await holdMouseDrag(page, 'h8', 'g6');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  await expectFreshRun(page);
+});
+
+test('resizing the board cancels a held drag', async ({ page }) => {
+  await holdMouseDrag(page, 'h8', 'g6');
+  await page.setViewportSize({ width: 1280, height: 768 });
+  await expect(ghost(page)).toBeHidden();
+  const to = await center(square(page, 'g6'));
+  await page.mouse.move(to.x, to.y);
+  await page.mouse.up();
+  await expectFreshRun(page);
+});
+
+test.describe('touch input', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('a system-canceled touch restores the knight and clears the drag ghost', async ({ context, page }) => {
+    const touch = await context.newCDPSession(page);
+    const from = await center(knight(page, 'h8'));
+    const to = await center(square(page, 'g6'));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+    await expect(ghost(page)).toBeVisible();
+    await expect(knight(page, 'h8')).toBeHidden();
+
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+
+    await expectFreshRun(page);
+    await square(page, 'g6').tap();
+    await expect(knight(page, 'g6')).toBeVisible();
+    await expect(page.locator('#moveCount')).toHaveText('1');
+  });
+});
