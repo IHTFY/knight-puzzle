@@ -116,7 +116,7 @@
             };
             Object.entries(listeners).forEach(([type, listener]) => addEventListener(type, listener, true));
           }
-          skipped = true;
+          skipped = window.launchSkipped = true;
           animations?.forEach((a) => a.finish());
         };
         const skippers = ['pointerdown', 'keydown', 'click'];

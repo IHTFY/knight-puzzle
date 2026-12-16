@@ -161,6 +161,7 @@ function clearScreenAd(screen) {
 
 // The player's first tap, key press, or screen-reader click.
 const firstInput = new Promise((resolve) => {
+  if (window.launchSkipped) return resolve(); // The player skipped before this script ran.
   for (const type of ['pointerdown', 'keydown', 'click'])
     window.addEventListener(type, resolve, { once: true, capture: true });
 });
