@@ -399,6 +399,37 @@ test('slow game scripts leave the copy up, and a fallback that ends it leaves th
   await expect(page.locator('.brand img')).toHaveCSS('opacity', '1');
 });
 
+test('a launch that finishes on its own waits for input before starting the board ad', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await installedApp(page);
+  await page.goto('/?adtest=on');
+  await expect(page.locator('#launch')).toHaveCount(0);
+  const box = page.locator('#playAdBox');
+  expect(await box.getAttribute('data-ad-size')).toBeNull();
+  await page.keyboard.press('Tab');
+  await expect(box).toHaveAttribute('data-ad-size', '160x600');
+});
+
+for (const type of ['pointerdown', 'keydown', 'click']) {
+  test(`an early ${type} skip starts the board ad without another input`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await installedApp(page);
+    await page.route('https://ihtfy.com/ads/v1.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.ihtfyAds = { show(box, key) { box.dataset.shown = key; } };',
+    }));
+    const held = Promise.withResolvers();
+    await page.route('**/main.js', async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+    await page.goto('/?adtest=on', { waitUntil: 'commit' });
+    await page.locator('#launch').dispatchEvent(type);
+    held.resolve();
+    await expect(page.locator('#playAdBox')).toHaveAttribute('data-shown', 'play/1');
+  });
+}
+
 test('a tap before the game is ready ends the launch as soon as it is', async ({ page }) => {
   let release;
   const held = new Promise((resolve) => (release = resolve));
