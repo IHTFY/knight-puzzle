@@ -10,6 +10,7 @@ function game(globals = {}) {
   const timeouts = [];
   let now = 1000;
   let position;
+  let dragCancels = 0;
   function element(id) {
     if (!elements.has(id)) {
       const classes = new Set();
@@ -80,6 +81,9 @@ function game(globals = {}) {
         position = value;
       },
       resize() {},
+      cancelDrag() {
+        dragCancels++;
+      },
     }),
     $: (selector) => ({
       addClass(name) {
@@ -107,6 +111,7 @@ function game(globals = {}) {
     flushTimeouts: () => timeouts.splice(0).forEach((fn) => fn()),
     advance: (ms) => (now += ms),
     position: () => position,
+    dragCancels: () => dragCancels,
   };
 }
 
@@ -498,6 +503,7 @@ test('reset opens confirmation and cancellation preserves the run', () => {
   g.run("config.onDrop('h8', 'g6')");
   g.element('reset').click();
   assert.equal(g.element('resetConfirm').open, true);
+  assert.equal(g.dragCancels(), 1);
   assert.equal(g.run('moveCount'), 1);
   g.element('cancelReset').click();
   assert.equal(g.element('resetConfirm').open, false);
