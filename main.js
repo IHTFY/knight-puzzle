@@ -545,6 +545,12 @@ function announceTarget() {
 // it and nothing to cover it. The header buttons are out of sight meanwhile.
 const results = document.getElementById('solvedPanel');
 
+// A held drag would keep following the pointer behind the backdrop and drop on release.
+function showDialog(dialog) {
+  board.cancelDrag();
+  dialog.showModal();
+}
+
 function showSolved() {
   // A dialog left open would sit over the ad.
   document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
@@ -563,6 +569,8 @@ function closeSolved() {
   results.hidden = true;
   document.getElementById('layout').hidden = false;
   document.getElementById('app').classList.remove('on-results');
+  // The window may have changed size while the board was hidden.
+  resizeBoard();
   boardElement.querySelector('[tabindex="0"]')?.focus();
 }
 
@@ -705,7 +713,7 @@ function updateTimer() {
 document
   .getElementById('reset')
   .addEventListener('click', () =>
-    document.getElementById('resetConfirm').showModal(),
+    showDialog(document.getElementById('resetConfirm')),
   );
 document
   .getElementById('cancelReset')
@@ -755,7 +763,7 @@ window.addEventListener('keydown', (event) => {
 
 document.getElementById('statsButton').addEventListener('click', () => {
   updateStatsDisplay();
-  statsPanel.showModal();
+  showDialog(statsPanel);
 });
 document
   .getElementById('closeStats')
@@ -774,6 +782,8 @@ statsPanel.addEventListener('click', (event) => {
 
 // Resizing replaces the squares, so the focused one is focused again afterward.
 function resizeBoard() {
+  // A hidden board measures 0 wide, and resizing to that would empty the squares.
+  if (!document.getElementById('boardContainer').clientWidth) return;
   const focused = boardElement.contains(document.activeElement)
     ? document.activeElement.closest('[data-square]')?.dataset.square
     : undefined;
@@ -1080,7 +1090,7 @@ function showHelpStep(index, instant = false) {
   updateHelpDots(index);
 }
 document.getElementById('howToButton').onclick = () => {
-  howTo.showModal();
+  showDialog(howTo);
   showHelpStep(0, true);
 };
 document.getElementById('closeHowTo').onclick = () => howTo.close();
@@ -1207,23 +1217,24 @@ function showStatTip(owner, pin = false) {
   statTip.showPopover();
   const r = owner.getBoundingClientRect(),
     box = statTip.getBoundingClientRect();
-  statTip.style.left =
-    Math.max(
-      12,
-      Math.min(
-        innerWidth - box.width - 12,
-        r.left + r.width / 2 - box.width / 2,
-      ),
-    ) + 'px';
+  const fitX = (x) => Math.max(12, Math.min(innerWidth - box.width - 12, x));
+  const fitY = (y) => Math.max(12, Math.min(innerHeight - box.height - 12, y));
+  const middleX = r.left + r.width / 2 - box.width / 2;
+  const middleY = r.top + r.height / 2 - box.height / 2;
   const below = r.bottom + 8;
-  statTip.style.top =
-    Math.max(
-      12,
-      Math.min(
-        innerHeight - box.height - 12,
-        below + box.height < innerHeight - 12 ? below : r.top - box.height - 8,
-      ),
-    ) + 'px';
+  const above = r.top - box.height - 8;
+  // Below or above the button when either has room. On a short landscape screen neither does, so
+  // the tip goes beside the button: over it, the tap's click would land on the tip and dismiss it.
+  let left = fitX(middleX),
+    top = fitY(below + box.height < innerHeight - 12 ? below : above);
+  if (below + box.height >= innerHeight - 12 && above < 12) {
+    const right = r.right + 8,
+      beside = right + box.width <= innerWidth - 12 ? right : r.left - box.width - 8;
+    left = fitX(beside);
+    top = fitY(middleY);
+  }
+  statTip.style.left = left + 'px';
+  statTip.style.top = top + 'px';
 }
 statsPanel.addEventListener('pointerover', (e) => {
   const b = e.target.closest('[data-stat-tip]');

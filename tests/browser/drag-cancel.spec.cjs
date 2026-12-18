@@ -106,6 +106,31 @@ test('resizing the board cancels a held drag', async ({ page }) => {
   await expectFreshRun(page);
 });
 
+for (const [name, open, dialog, close] of [
+  ['Reset', '#reset', '#resetConfirm', '#cancelReset'],
+  ['Stats', '#statsButton', '#statsPanel', '#closeStats'],
+  ['Help', '#howToButton', '#howTo', '#closeHowTo'],
+]) {
+  test(`opening ${name} while holding a drag cancels it`, async ({ page }) => {
+    await holdMouseDrag(page, 'h8', 'g6');
+
+    await page.locator(open).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(dialog)).toBeVisible();
+    await expect(ghost(page)).toBeHidden();
+    await expect(knight(page, 'h8')).toBeVisible();
+
+    // Moving over the board and releasing, with the dialog open or after closing it, drops nothing.
+    const over = await center(square(page, 'e7'));
+    await page.mouse.move(over.x, over.y);
+    await expect(page.locator('#board .highlight2-9c5d2')).toHaveCount(0);
+    await page.mouse.up();
+    await page.locator(close).click();
+    await expect(page.locator(dialog)).toBeHidden();
+    await expectFreshRun(page);
+  });
+}
+
 test.describe('touch input', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
