@@ -98,11 +98,22 @@ test('the board is sized for the new window when returning from results', async 
   await page.goto('/');
   await finishTour(page);
   await page.setViewportSize({ width: 1000, height: 600 });
-  await page.locator('#closeSolved').click();
-  const board = await boxOf(page.locator('#board'));
-  const container = await boxOf(page.locator('#boardContainer'));
+  // Measured in the same task as the click, before the resize observer could repair the board.
+  const { board, container, square } = await page.evaluate(() => {
+    /** @param {string} selector */
+    const sizeOf = (selector) => {
+      const { width, height } = document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+      return { width, height };
+    };
+    document.getElementById('closeSolved')?.click();
+    return {
+      board: sizeOf('#board'),
+      container: sizeOf('#boardContainer'),
+      square: sizeOf('#board [data-square]'),
+    };
+  });
   expect(board.width).toBeGreaterThan(0);
   expect(board.width).toBeLessThanOrEqual(container.width);
   expect(board.height).toBeLessThanOrEqual(container.height + 1);
-  expect((await boxOf(page.locator('#board [data-square]').first())).width).toBeGreaterThan(0);
+  expect(square.width).toBeGreaterThan(0);
 });
