@@ -19,8 +19,9 @@ Try to visit each free square in order, and arrive at a1 as quickly as possible.
 Serve this directory with `python3 -m http.server 8000`, then open
 <http://localhost:8000>. No build or dependency installation is required.
 
-With Node.js 22 or newer, run `npm run check` for syntax checks and the regression
-tests (or `npm test` for tests alone). Tests cover target order, shortest move
+To run the checks, use Node.js 22.13 or newer and run `npm ci` once. Then run
+`npm run check` for the lint, type, and syntax checks and the regression tests (or
+`npm test` for the unit tests alone). Tests cover target order, shortest move
 counts, move validation, completion/reset, highlights, and offline caching.
 
 ## Offline app (PWA)

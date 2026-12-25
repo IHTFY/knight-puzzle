@@ -196,7 +196,6 @@ export default defineConfig(
       'no-nested-ternary': 'off',
       'sonarjs/cognitive-complexity': 'off',
       'sonarjs/different-types-comparison': 'off',
-      'sonarjs/no-nested-assignment': 'off',
       'sonarjs/no-nested-conditional': 'off',
     },
   },
