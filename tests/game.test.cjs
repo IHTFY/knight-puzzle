@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #42
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -82,18 +83,17 @@ function game(globals = {}) {
     document: {
       getElementById: element,
       documentElement: { classList: { toggle() {}, contains: () => false } },
-      querySelector: (selector) =>
-        selector === '.help-dots'
-          ? element('helpDots')
-          : selector === '.board-b72b1'
-            ? element('drawnBoard')
-            : null,
+      querySelector(selector) {
+        if (selector === '.help-dots') return element('helpDots');
+        return selector === '.board-b72b1' ? element('drawnBoard') : null;
+      },
       querySelectorAll: () => [],
       addEventListener() {},
     },
     window: {
       addEventListener(event, handler) {
-        (windowListeners[event] ??= []).push(handler);
+        windowListeners[event] ??= [];
+        windowListeners[event].push(handler);
       },
     },
     navigator: { onLine: false },

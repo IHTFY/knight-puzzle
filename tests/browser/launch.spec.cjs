@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #42
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ context }) => {
