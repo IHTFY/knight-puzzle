@@ -976,6 +976,20 @@ td {
   stroke-width: 1.5px;
   opacity: 0.92;
 }
+/* Light runs along the route at 160 units a second. */
+#flowPulse {
+  stroke-dashoffset: var(--pulse-offset);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flowPulse:not(:empty) {
+    animation: flow-pulse 1.125s linear infinite;
+  }
+}
+@keyframes flow-pulse {
+  to {
+    stroke-dashoffset: calc(var(--pulse-offset) - 180px);
+  }
+}
 
 .header-tools {
   display: flex;
