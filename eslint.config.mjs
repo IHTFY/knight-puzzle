@@ -45,7 +45,6 @@ export default defineConfig(
     languageOptions: {
       globals: {
         ...globals.browser,
-        $: 'readonly',
         Chessboard: 'readonly',
       },
     },
@@ -144,13 +143,6 @@ export default defineConfig(
     rules: {
       // CommonJS files use `require()` as their module syntax (package has no `"type": "module"`).
       '@typescript-eslint/no-require-imports': 'off',
-    },
-  },
-  {
-    // A test reads what it just built: a `!` on a missing element fails the test on the next line.
-    files: ['tests/**/*.cjs'],
-    rules: {
-      '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
   {

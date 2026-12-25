@@ -27,7 +27,7 @@ async function pulsePeak(page) {
     .evaluate((path) => parseFloat(getComputedStyle(path).strokeDashoffset));
   const start = await page.evaluate(() => {
     const steps = flowGeometry?.steps ?? [];
-    return steps.at(-document.querySelectorAll('.flow-step').length)?.start;
+    return steps[steps.length - document.querySelectorAll('.flow-step').length]?.start;
   });
   if (start === undefined) throw new Error('No route is shown');
   return (((start - offset) % 180) + 180) % 180;

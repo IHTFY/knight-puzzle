@@ -1,21 +1,16 @@
-interface JQuerySelection {
-  addClass(className: string): JQuerySelection;
-  removeClass(classNames: string): JQuerySelection;
-  attr(attributes: Record<string, string | number>): JQuerySelection;
-  resize(handler: () => void): JQuerySelection;
-}
+// A position is a FEN string, 'start', or a map of squares to pieces.
+type ChessboardPosition = string | Record<string, string>;
 
 interface ChessboardConfig {
-  position: Record<string, string>;
+  position: ChessboardPosition;
   draggable?: boolean;
   pieceTheme?: (piece: string) => string;
   onDragStart?: (source: string, piece: string) => boolean | undefined;
   onDrop?: (source: string, target: string) => string | undefined;
-  onDragMove?: () => void;
 }
 
 interface ChessboardInstance {
-  position(position: Record<string, string>, useAnimation?: boolean): void;
+  position(position: ChessboardPosition, useAnimation?: boolean): void;
   move(move: string, useAnimation?: boolean): void;
   resize(): void;
   cancelDrag(): void;
@@ -28,9 +23,6 @@ declare global {
     readonly sources: readonly { readonly node: Node | null }[];
   }
 
-  // Loaded by index.html via vendored jquery.min.js.
-  function $(selector: string | Window): JQuerySelection;
-
   // Loaded by index.html via vendored chessboard.js.
   function Chessboard(elementId: string, config: ChessboardConfig): ChessboardInstance;
 
@@ -40,8 +32,13 @@ declare global {
   // Page globals from main.js that browser tests read inside page.evaluate().
   var cachedRoute: string[];
   var currentSquare: string;
-  var flowGeometry: { steps: { start: number }[] } | null;
-  var nextTarget: string;
+  var flowGeometry: {
+    route: string[];
+    curve: number;
+    points: { x: number; y: number }[];
+    steps: { command: string; start: number }[];
+  } | null;
+  var nextTarget: string | null;
   var t_start: number | null;
   var targets: { square: string; optimal: number }[];
   var tipPinned: boolean;
