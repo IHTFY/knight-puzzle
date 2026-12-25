@@ -1,36 +1,47 @@
 const { test, expect } = require('@playwright/test');
+const { boxOf, centerOf } = require('./box.cjs');
 
 test.beforeEach(async ({ context, page }) => {
   await context.route(/^https?:\/\/(?!127\.0\.0\.1:8766(?:\/|$))/, (route) => route.abort());
   await page.goto('/');
 });
 
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
 function square(page, name) {
   return page.locator(`#board [data-square="${name}"]`);
 }
 
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
 function knight(page, name) {
   return square(page, name).locator('img[data-piece="wN"]');
 }
 
+/** @param {import('@playwright/test').Page} page */
 function ghost(page) {
   return page.locator('body > img.piece-417db');
 }
 
-async function center(locator) {
-  const { x, y, width, height } = await locator.boundingBox();
-  return { x: x + width / 2, y: y + height / 2 };
-}
-
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string} source
+ * @param {string} target
+ */
 async function holdMouseDrag(page, source, target) {
-  const from = await center(knight(page, source));
-  const to = await center(square(page, target));
+  const from = await centerOf(knight(page, source));
+  const to = await centerOf(square(page, target));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y);
   await expect(ghost(page)).toBeVisible();
 }
 
+/** @param {import('@playwright/test').Page} page */
 async function expectFreshRun(page) {
   await expect(page.locator('#moveCount')).toHaveText('0');
   await expect(page.locator('#timerDisplay')).toHaveText('00:00:00');
@@ -100,7 +111,7 @@ test('resizing the board cancels a held drag', async ({ page }) => {
   await holdMouseDrag(page, 'h8', 'g6');
   await page.setViewportSize({ width: 1280, height: 768 });
   await expect(ghost(page)).toBeHidden();
-  const to = await center(square(page, 'g6'));
+  const to = await centerOf(square(page, 'g6'));
   await page.mouse.move(to.x, to.y);
   await page.mouse.up();
   await expectFreshRun(page);
@@ -108,11 +119,11 @@ test('resizing the board cancels a held drag', async ({ page }) => {
 
 test('a resize that only moves the board cancels a held drag', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const before = await square(page, 'g6').boundingBox();
+  const before = await boxOf(square(page, 'g6'));
   await holdMouseDrag(page, 'h8', 'g6');
   await page.setViewportSize({ width: 390, height: 944 });
   await expect(ghost(page)).toBeHidden();
-  const after = await square(page, 'g6').boundingBox();
+  const after = await boxOf(square(page, 'g6'));
   // Same size, new place: where the drag last saw the squares no longer holds.
   expect(after.width).toBe(before.width);
   expect(after.y).not.toBe(before.y);
@@ -120,10 +131,10 @@ test('a resize that only moves the board cancels a held drag', async ({ page }) 
   await expectFreshRun(page);
 });
 
-for (const [name, open, dialog, close] of [
-  ['Reset', '#reset', '#resetConfirm', '#cancelReset'],
-  ['Stats', '#statsButton', '#statsPanel', '#closeStats'],
-  ['Help', '#howToButton', '#howTo', '#closeHowTo'],
+for (const { name, open, dialog, close } of [
+  { name: 'Reset', open: '#reset', dialog: '#resetConfirm', close: '#cancelReset' },
+  { name: 'Stats', open: '#statsButton', dialog: '#statsPanel', close: '#closeStats' },
+  { name: 'Help', open: '#howToButton', dialog: '#howTo', close: '#closeHowTo' },
 ]) {
   test(`opening ${name} while holding a drag cancels it`, async ({ page }) => {
     await holdMouseDrag(page, 'h8', 'g6');
@@ -135,7 +146,7 @@ for (const [name, open, dialog, close] of [
     await expect(knight(page, 'h8')).toBeVisible();
 
     // Moving over the board and releasing, with the dialog open or after closing it, drops nothing.
-    const over = await center(square(page, 'e7'));
+    const over = await centerOf(square(page, 'e7'));
     await page.mouse.move(over.x, over.y);
     await expect(page.locator('#board .highlight2-9c5d2')).toHaveCount(0);
     await page.mouse.up();
@@ -150,8 +161,8 @@ test.describe('touch input', () => {
 
   test('a system-canceled touch restores the knight and clears the drag ghost', async ({ context, page }) => {
     const touch = await context.newCDPSession(page);
-    const from = await center(knight(page, 'h8'));
-    const to = await center(square(page, 'g6'));
+    const from = await centerOf(knight(page, 'h8'));
+    const to = await centerOf(square(page, 'g6'));
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
     await expect(ghost(page)).toBeVisible();

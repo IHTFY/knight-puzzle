@@ -97,6 +97,49 @@ export default defineConfig(
     },
   },
   {
+    // Page globals from main.js used inside page.evaluate().
+    files: ['tests/browser/drag-cancel.spec.cjs'],
+    languageOptions: {
+      globals: {
+        t_start: 'readonly',
+      },
+    },
+  },
+  {
+    // Page globals from main.js used inside page.evaluate().
+    files: ['tests/browser/results-return.spec.cjs'],
+    languageOptions: {
+      globals: {
+        currentSquare: 'readonly',
+        inQVision: 'readonly',
+        legalKnight: 'readonly',
+        moveTo: 'readonly',
+        targets: 'readonly',
+      },
+    },
+  },
+  {
+    // Page globals from main.js used inside page.evaluate().
+    files: ['tests/browser/route.spec.cjs'],
+    languageOptions: {
+      globals: {
+        cachedRoute: 'readonly',
+        flowGeometry: 'readonly',
+        nextTarget: 'writable',
+        targets: 'readonly',
+      },
+    },
+  },
+  {
+    // Page globals from main.js used inside page.evaluate().
+    files: ['tests/browser/stat-tip.spec.cjs'],
+    languageOptions: {
+      globals: {
+        tipPinned: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.cjs', 'playwright.config.js'],
     rules: {
       // CommonJS files use `require()` as their module syntax (package has no `"type": "module"`).

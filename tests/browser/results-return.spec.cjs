@@ -1,85 +1,93 @@
 const { test, expect } = require('@playwright/test');
+const { boxOf } = require('./box.cjs');
 
 test.beforeEach(async ({ context }) => {
   await context.route(/^https?:\/\/(?!127\.0\.0\.1:8766(?:\/|$))/, (route) => route.abort());
 });
 
 // Shortest knight route through every target, found in the page from its own rules.
+/** @param {import('@playwright/test').Page} page */
 async function finishTour(page) {
   await page.evaluate(() => {
-    const free = [];
-    for (let file = 0; file < 8; file++)
-      for (let rank = 1; rank <= 8; rank++) {
-        const square = String.fromCharCode(97 + file) + rank;
-        if (!inQVision(square)) free.push(square);
-      }
+    const free = Array.from('abcdefgh', (file) => Array.from('12345678', (rank) => file + rank))
+      .flat()
+      .filter((square) => !inQVision(square));
+    /**
+     * @param {string} from
+     * @param {string} to
+     */
     const route = (from, to) => {
-      const queue = [[from]];
-      const seen = new Set([from]);
-      for (const steps of queue) {
-        const last = steps.at(-1);
-        if (last === to) return steps.slice(1);
-        for (const square of free)
-          if (!seen.has(square) && legalKnight(last, square)) {
-            seen.add(square);
-            queue.push([...steps, square]);
-          }
+      /** @type {Map<string, string[]>} */
+      const routes = new Map([[from, []]]);
+      // Squares added along the way are visited too, nearest first.
+      for (const [last, steps] of routes) {
+        const next = free.filter((square) => !routes.has(square) && legalKnight(last, square));
+        for (const square of next) routes.set(square, [...steps, square]);
       }
+      return routes.get(to) ?? [];
     };
-    let at = targets[0].square;
     for (const target of targets.slice(1))
-      for (const square of route(at, target.square)) {
-        moveTo(square);
-        at = square;
-      }
+      for (const square of route(currentSquare, target.square)) moveTo(square);
   });
   await expect(page.locator('#solvedPanel')).toBeVisible();
 }
 
 // Records every layout shift of the board and every board height seen while the board is shown.
-async function watchBoard(page) {
-  await page.evaluate(() => {
-    window.shifts = [];
-    window.boardHeights = new Set();
+/** @param {import('@playwright/test').Page} page */
+function watchBoard(page) {
+  return page.evaluateHandle(() => {
+    const layout = document.getElementById('layout');
+    const board = document.getElementById('board');
+    if (!layout || !board) throw new Error('The board is missing');
+    /** @type {number[]} */
+    const shifts = [];
+    /** @type {Set<number>} */
+    const heights = new Set();
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        if (entry.sources.some((s) => s.node?.id === 'board' || s.node?.closest?.('#board')))
-          window.shifts.push(entry.value);
+      const entries = /** @type {LayoutShift[]} */ (list.getEntries());
+      for (const entry of entries)
+        if (entry.sources.some(({ node }) => board.contains(node))) shifts.push(entry.value);
     }).observe({ type: 'layout-shift', buffered: false });
     const sample = () => {
-      if (!document.getElementById('layout').hidden)
-        window.boardHeights.add(document.getElementById('board').getBoundingClientRect().height);
+      if (!layout.hidden) heights.add(board.getBoundingClientRect().height);
       requestAnimationFrame(sample);
     };
     sample();
+    return { shifts, heights };
   });
 }
 
 const sizes = [
-  { width: 390, height: 844 },
-  { width: 1366, height: 768 },
+  { name: '390x844', viewport: { width: 390, height: 844 } },
+  { name: '1366x768', viewport: { width: 1366, height: 768 } },
 ];
 
-for (const { width, height } of sizes) {
+for (const { name, viewport } of sizes) {
   for (const button of ['#closeSolved', '#playAgain']) {
-    test(`${button} returns to the board without a shift at ${width}x${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
+    test(`${button} returns to the board without a shift at ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
       await page.goto('/');
       await expect(page.locator('#board [data-square]').first()).toBeVisible();
-      const boardHeight = await page.evaluate(() => document.getElementById('board').getBoundingClientRect().height);
+      const boardHeight = (await boxOf(page.locator('#board'))).height;
       await finishTour(page);
-      await watchBoard(page);
+      const watched = await watchBoard(page);
 
       await page.locator(button).click();
       await expect(page.locator('#solvedPanel')).toBeHidden();
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100)))));
+      await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 100)));
+          }),
+      );
 
-      const { shifts, heights } = await page.evaluate(() => ({
-        shifts: window.shifts,
-        heights: [...window.boardHeights],
+      const { shifts, heights } = await watched.evaluate((seen) => ({
+        shifts: seen.shifts,
+        heights: [...seen.heights],
       }));
-      console.log(`${button} ${width}x${height}: layout shift total ${shifts.reduce((a, b) => a + b, 0).toFixed(3)}, board heights painted ${JSON.stringify(heights)}`);
-      expect(shifts.reduce((a, b) => a + b, 0)).toBe(0);
+      const shift = shifts.reduce((a, b) => a + b, 0);
+      console.log(`${button} ${name}: layout shift total ${shift.toFixed(3)}, board heights painted ${JSON.stringify(heights)}`);
+      expect(shift).toBe(0);
       expect(heights.filter((h) => h !== boardHeight)).toEqual([]);
     });
   }
@@ -91,11 +99,10 @@ test('the board is sized for the new window when returning from results', async 
   await finishTour(page);
   await page.setViewportSize({ width: 1000, height: 600 });
   await page.locator('#closeSolved').click();
-  const fits = await page.evaluate(() => {
-    const board = document.getElementById('board').getBoundingClientRect();
-    const container = document.getElementById('boardContainer').getBoundingClientRect();
-    return board.width > 0 && board.width <= container.width && board.height <= container.height + 1;
-  });
-  expect(fits).toBe(true);
-  expect(await page.evaluate(() => document.querySelector('#board [data-square]').getBoundingClientRect().width)).toBeGreaterThan(0);
+  const board = await boxOf(page.locator('#board'));
+  const container = await boxOf(page.locator('#boardContainer'));
+  expect(board.width).toBeGreaterThan(0);
+  expect(board.width).toBeLessThanOrEqual(container.width);
+  expect(board.height).toBeLessThanOrEqual(container.height + 1);
+  expect((await boxOf(page.locator('#board [data-square]').first())).width).toBeGreaterThan(0);
 });
