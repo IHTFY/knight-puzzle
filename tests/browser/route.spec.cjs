@@ -19,7 +19,7 @@ function pulsePeak(page) {
   return page.evaluate(() => {
     const steps = flowGeometry.steps;
     const passed = steps.length - document.querySelectorAll('.flow-step').length;
-    const offset = parseFloat(getComputedStyle(document.getElementById('flowPulse')).strokeDashoffset);
+    const offset = parseFloat(getComputedStyle(document.querySelector('#flowPulse path')).strokeDashoffset);
     return (((steps[passed].start - offset) % 180) + 180) % 180;
   });
 }
