@@ -6,18 +6,26 @@ const vm = require('node:vm');
 
 function game(globals = {}) {
   const elements = new Map();
-  const squareClasses = new Map();
+  const windowListeners = {};
+  let squares = [];
+  let boardWidth = 400;
+  let boardResizes = 0;
   const intervals = new Set();
   const timeouts = [];
   let now = 1000;
   let position;
+  let dragCancels = 0;
   function element(id) {
     if (!elements.has(id)) {
       const classes = new Set();
       elements.set(id, {
         textContent: '',
         innerHTML: '',
-        style: {},
+        style: {
+          setProperty(name, value) {
+            this[name] = value;
+          },
+        },
         attributes: {},
         dataset: {},
         parentElement: {},
@@ -37,11 +45,22 @@ function game(globals = {}) {
         classList: {
           add: (name) => classes.add(name),
           remove: (name) => classes.delete(name),
-          toggle: (name) =>
-            classes.has(name) ? classes.delete(name) : classes.add(name),
+          toggle: (name, force = !classes.has(name)) =>
+            force ? classes.add(name) : classes.delete(name),
           contains: (name) => classes.has(name),
         },
         querySelector: (selector) => element(selector),
+        querySelectorAll: (selector) =>
+          id === 'board' && selector === '[data-square]' ? squares : [],
+        contains: () => false,
+        clientLeft: 0,
+        clientTop: 0,
+        getBoundingClientRect: () => ({
+          left: 0,
+          top: 0,
+          width: boardWidth,
+          height: boardWidth,
+        }),
         matches: () => false,
         addEventListener(event, handler) {
           this[event] = handler;
@@ -50,16 +69,34 @@ function game(globals = {}) {
     }
     return elements.get(id);
   }
+  // chessboard.js puts 64 new squares in the page each time it resizes.
+  function drawSquares() {
+    squares = [];
+    for (let i = 0; i < 64; i++) {
+      const square = 'abcdefgh'[i % 8] + (8 - Math.floor(i / 8));
+      elements.delete(square);
+      element(square).dataset.square = square;
+      squares.push(element(square));
+    }
+  }
   const context = vm.createContext({
     document: {
       getElementById: element,
       documentElement: { classList: { toggle() {}, contains: () => false } },
       querySelector: (selector) =>
-        selector === '.help-dots' ? element('helpDots') : null,
+        selector === '.help-dots'
+          ? element('helpDots')
+          : selector === '.board-b72b1'
+            ? element('drawnBoard')
+            : null,
       querySelectorAll: () => [],
       addEventListener() {},
     },
-    window: { addEventListener() {} },
+    window: {
+      addEventListener(event, handler) {
+        (windowListeners[event] ??= []).push(handler);
+      },
+    },
     navigator: { onLine: false },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     requestAnimationFrame: () => 1,
@@ -76,25 +113,22 @@ function game(globals = {}) {
     clearInterval(fn) {
       intervals.delete(fn);
     },
-    Chessboard: () => ({
-      position(value) {
-        position = value;
-      },
-      resize() {},
-    }),
-    $: (selector) => ({
-      addClass(name) {
-        if (!squareClasses.has(selector))
-          squareClasses.set(selector, new Set());
-        squareClasses.get(selector).add(name);
-      },
-      removeClass(names) {
-        for (const classes of squareClasses.values())
-          for (const name of names.split(' ')) classes.delete(name);
-      },
-      attr() {},
-      resize() {},
-    }),
+    Chessboard: () => {
+      drawSquares();
+      return {
+        position(value) {
+          position = value;
+        },
+        move() {},
+        resize() {
+          boardResizes++;
+          drawSquares();
+        },
+        cancelDrag() {
+          dragCancels++;
+        },
+      };
+    },
     ...globals,
   });
   const run = (code) => vm.runInContext(code, context);
@@ -102,12 +136,17 @@ function game(globals = {}) {
   return {
     run,
     element,
-    squareClasses,
     intervals,
     // Runs the timers a move has scheduled.
     flushTimeouts: () => timeouts.splice(0).forEach((fn) => fn()),
     advance: (ms) => (now += ms),
     position: () => position,
+    dragCancels: () => dragCancels,
+    boardResizes: () => boardResizes,
+    resizeWindow(width) {
+      boardWidth = width;
+      windowListeners.resize.forEach((listener) => listener());
+    },
   };
 }
 
@@ -169,7 +208,6 @@ test('rejects illegal, attacked, and off-board drops and prevents moving the que
 
 test('complete a tour, freeze final results, then reset and start again', () => {
   const g = game();
-  g.run('config.onDragMove()');
   let source = safe[0];
   let moves = 0;
   for (const target of safe.slice(1)) {
@@ -195,12 +233,13 @@ test('complete a tour, freeze final results, then reset and start again', () => 
   assert.equal(g.run('targetCount'), 35);
   assert.equal(g.run('moveCount'), moves);
   assert.equal(g.intervals.size, 0);
-  const finalTime = new Date(moves * 1100).toISOString().slice(11, 19);
+  // The clock starts on the first legal move, so it misses that move's step.
+  const finalTime = new Date((moves - 1) * 1100).toISOString().slice(11, 19);
   assert.equal(g.element('timerDisplay').textContent, finalTime);
   g.advance(5000);
   assert.equal(g.run("config.onDrop('a1', 'c2')"), 'snapback');
   assert.equal(g.run("config.onDragStart('a1', 'wN')"), false);
-  g.run('config.onDragMove()');
+  assert.equal(g.run('config.onDragMove'), undefined);
   assert.equal(g.intervals.size, 0);
   assert.equal(g.run('moveCount'), moves);
   assert.equal(g.element('timerDisplay').textContent, finalTime);
@@ -218,7 +257,6 @@ test('complete a tour, freeze final results, then reset and start again', () => 
 });
 
 function finishTour(g) {
-  g.run('config.onDragMove()');
   let source = safe[0];
   for (const target of safe.slice(1)) {
     for (const destination of path(source, target)) {
@@ -265,7 +303,6 @@ test('resetting from the results screen brings the board back', () => {
 
 test('a reset during the pause after the last move keeps the results away', () => {
   const g = game();
-  g.run('config.onDragMove()');
   let source = safe[0];
   for (const target of safe.slice(1))
     for (const destination of path(source, target)) {
@@ -280,8 +317,7 @@ test('a reset during the pause after the last move keeps the results away', () =
 
 test('target, queen, and knight hints remain independent and persist after reset', () => {
   const g = game();
-  const has = (square, name) =>
-    g.squareClasses.get(`#board .square-${square}`)?.has(name) ?? false;
+  const has = (square, name) => g.element(square).classList.contains(name);
   assert.equal(has('f8', 'next-target'), true);
   assert.equal(has('g6', 'knight-available'), true);
   g.element('queenVision').click();
@@ -309,6 +345,100 @@ test('target, queen, and knight hints remain independent and persist after reset
   assert.equal(g.element('nextTargetDisplay').textContent, 'f8');
   g.element('knightVision').click();
   assert.equal(has('g6', 'knight-available'), true);
+});
+
+test('squares are labeled for the knight, the queen, and the hints', () => {
+  const g = game();
+  const label = (square) => g.element(square).attributes['aria-label'];
+  g.element('queenVision').click();
+  assert.equal(label('h8'), 'h8, knight');
+  assert.equal(label('d5'), 'd5, queen, attacked by queen');
+  assert.equal(label('f8'), 'f8, next target');
+  assert.equal(label('a1'), 'a1');
+  assert.equal(g.element('h8').attributes.tabindex, 0);
+  assert.equal(g.element('g6').attributes.tabindex, -1);
+  g.run("config.onDrop('h8', 'g6')");
+  assert.equal(label('g6'), 'g6, knight');
+  assert.equal(label('h8'), 'h8');
+  assert.equal(g.element('g6').attributes.tabindex, 0);
+});
+
+test('only a new board width redraws the squares, and the new ones get the hints', () => {
+  const g = game();
+  g.resizeWindow(400);
+  assert.equal(g.boardResizes(), 0);
+  g.resizeWindow(0);
+  assert.equal(g.boardResizes(), 0, 'a hidden board keeps its squares');
+  g.resizeWindow(320.5);
+  assert.equal(g.boardResizes(), 1);
+  assert.equal(g.element('routeOverlay').style.width, '320.5px');
+  assert.equal(g.element('g6').classList.contains('knight-available'), true);
+  g.resizeWindow(320.5);
+  assert.equal(g.boardResizes(), 1);
+});
+
+test('a window resize cancels a held drag even when the board keeps its width', () => {
+  const g = game();
+  const before = g.dragCancels();
+  g.resizeWindow(400);
+  assert.equal(g.dragCancels(), before + 1);
+});
+
+test('the route keeps its curves and its pulse in place while the knight follows it', () => {
+  const g = game();
+  // The last target is far enough away to leave steps after the first.
+  g.run("nextTarget = targets[targets.length - 1].square");
+  g.element('showRoute').click();
+  const route = JSON.parse(g.run('JSON.stringify(cachedRoute)'));
+  assert.ok(route.length > 3);
+  const curves = () => g.element('flowTrack').attributes.d.split(' C ').slice(1);
+  const offset = () =>
+    parseFloat(g.element('flowPulse').style['--pulse-offset']);
+  const allCurves = curves();
+  assert.equal(allCurves.length, route.length - 1);
+  assert.equal(offset(), -110);
+  const firstStep = g.run('flowGeometry.steps[1].start');
+  // A knight's step is 223.6 units long, and its curve a little longer.
+  assert.ok(firstStep > 223 && firstStep < 260, String(firstStep));
+
+  g.run(`config.onDrop('${route[0]}', '${route[1]}')`);
+  assert.deepEqual(curves(), allCurves.slice(1));
+  assert.ok(Math.abs(offset() - (firstStep - 110)) < 1e-9);
+  assert.equal(
+    g.element('routeCount').textContent,
+    `${route.length - 2} moves`,
+  );
+
+  g.element('showRoute').click();
+  assert.equal(g.element('flowTrack').attributes.d, '');
+  assert.equal(g.element('flowPulse').innerHTML, '');
+  assert.equal(g.element('flowLabels').innerHTML, '');
+});
+
+test('the pulse layers add up to a bell curve and repeat every 180 units', () => {
+  const g = game();
+  g.element('showRoute').click();
+  const layers = [
+    ...g
+      .element('flowPulse')
+      .innerHTML.matchAll(/stroke-opacity="([^"]+)" stroke-dasharray="([^"]+)"/g),
+  ].map(([, opacity, dashes]) => ({
+    opacity: Number(opacity),
+    dashes: dashes.split(' ').map(Number),
+  }));
+  assert.equal(layers.length, 6);
+  for (const { dashes } of layers) {
+    assert.equal(dashes[0], dashes[2]);
+    assert.ok(dashes.every((dash) => dash >= 0));
+    assert.ok(Math.abs(dashes.reduce((a, b) => a + b) - 180) < 1e-9);
+  }
+  for (let distance = 0; distance <= 90; distance++) {
+    let clear = 1;
+    for (const { opacity, dashes } of layers)
+      if (distance <= dashes[0] + 5) clear *= 1 - opacity;
+    const bell = Math.exp(-((distance / 24) ** 2));
+    assert.ok(Math.abs(1 - clear - bell) <= 1 / 12 + 1e-9, String(distance));
+  }
 });
 
 test('timer continues while hidden and restores elapsed time', () => {
@@ -501,6 +631,7 @@ test('reset opens confirmation and cancellation preserves the run', () => {
   g.run("config.onDrop('h8', 'g6')");
   g.element('reset').click();
   assert.equal(g.element('resetConfirm').open, true);
+  assert.equal(g.dragCancels(), 1);
   assert.equal(g.run('moveCount'), 1);
   g.element('cancelReset').click();
   assert.equal(g.element('resetConfirm').open, false);
