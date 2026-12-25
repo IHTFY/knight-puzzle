@@ -106,6 +106,20 @@ test('resizing the board cancels a held drag', async ({ page }) => {
   await expectFreshRun(page);
 });
 
+test('a resize that only moves the board cancels a held drag', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const before = await square(page, 'g6').boundingBox();
+  await holdMouseDrag(page, 'h8', 'g6');
+  await page.setViewportSize({ width: 390, height: 944 });
+  await expect(ghost(page)).toBeHidden();
+  const after = await square(page, 'g6').boundingBox();
+  // Same size, new place: where the drag last saw the squares no longer holds.
+  expect(after.width).toBe(before.width);
+  expect(after.y).not.toBe(before.y);
+  await page.mouse.up();
+  await expectFreshRun(page);
+});
+
 for (const [name, open, dialog, close] of [
   ['Reset', '#reset', '#resetConfirm', '#cancelReset'],
   ['Stats', '#statsButton', '#statsPanel', '#closeStats'],

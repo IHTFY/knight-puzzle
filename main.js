@@ -368,20 +368,29 @@ function routeForPosition(source, target) {
 }
 
 const flowOptions = {
-  style: 'vermilion',
-  speed: 160,
   curve: 0.7,
   width: 10,
   numbers: true,
-  animate: true,
 };
-let flowFrame = 0;
-let flowPhase = 0;
-let flowLastTime = 0;
+// Where the first pulse of light sits on a new route, and how far apart the pulses are. The
+// flow-pulse animation moves them by one period.
+const PULSE_START = 110;
+const PULSE_PERIOD = 180;
+// Dashes stacked from longest to shortest, each a sixth nearer the full color, stand in for a
+// pulse that fades along a bell curve.
+const PULSE_LAYERS = 6;
+const PULSE_SPREAD = 24;
 let flowGeometry = null,
-  flowScene = null,
   flowDrawingKey = null;
-const flowPalettes = {};
+
+const routeOverlay = document.getElementById('routeOverlay');
+// #flowPulse stays in the page while its paths change, so its animation carries on across moves.
+routeOverlay.innerHTML =
+  `<g fill="none" stroke-width="${flowOptions.width}" stroke-linecap="round" stroke-linejoin="round">` +
+  '<path id="flowTrack" stroke="#ee4a1f"/><g id="flowPulse" stroke="#ffaa78"></g></g><g id="flowLabels"></g>';
+const flowTrack = document.getElementById('flowTrack');
+const flowPulse = document.getElementById('flowPulse');
+const flowLabels = document.getElementById('flowLabels');
 
 const reducedFlow = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -482,38 +491,31 @@ function startTimer() {
 }
 
 function renderHighlights() {
-  $('#board .square-55d63').removeClass(
-    'queen-attacked knight-available next-target',
-  );
-  for (const file of 'abcdefgh') {
-    for (let rank = 1; rank <= 8; rank++) {
-      const square = file + rank;
-      const cell = $(`#board .square-${square}`);
-      const attacked = inQVision(square);
-      if (qv && attacked) cell.addClass('queen-attacked');
-      if (
-        showMoves &&
+  for (const [square, cell] of squares) {
+    const attacked = inQVision(square);
+    const isNextTarget = showTargets && square === nextTarget;
+    cell.classList.toggle('queen-attacked', qv && attacked);
+    cell.classList.toggle(
+      'knight-available',
+      showMoves &&
         !finished &&
         !attacked &&
-        legalKnight(currentSquare, square)
-      ) {
-        cell.addClass('knight-available');
-      }
-      if (showTargets && square === nextTarget) cell.addClass('next-target');
-      cell.attr({
-        role: 'button',
-        tabindex: square === currentSquare ? 0 : -1,
-        'aria-label':
-          square +
-          (square === currentSquare
-            ? ', knight'
-            : square === 'd5'
-              ? ', queen'
-              : '') +
-          (showTargets && square === nextTarget ? ', next target' : '') +
-          (qv && attacked ? ', attacked by queen' : ''),
-      });
-    }
+        legalKnight(currentSquare, square),
+    );
+    cell.classList.toggle('next-target', isNextTarget);
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('tabindex', square === currentSquare ? 0 : -1);
+    cell.setAttribute(
+      'aria-label',
+      square +
+        (square === currentSquare
+          ? ', knight'
+          : square === 'd5'
+            ? ', queen'
+            : '') +
+        (isNextTarget ? ', next target' : '') +
+        (qv && attacked ? ', attacked by queen' : ''),
+    );
   }
   document.getElementById('nextTargetDisplay').textContent = showTargets
     ? nextTarget || '✓'
@@ -624,11 +626,24 @@ const config = {
   },
 };
 const board = Chessboard('board', config);
+const boardElement = document.getElementById('board');
+// chessboard.js replaces the squares only when it resizes.
+let squares = findSquares();
+let boardWidth = boardElement.getBoundingClientRect().width;
 renderHighlights();
+positionRouteOverlay();
 updateStatsDisplay();
 
+function findSquares() {
+  return new Map(
+    Array.from(boardElement.querySelectorAll('[data-square]'), (cell) => [
+      cell.dataset.square,
+      cell,
+    ]),
+  );
+}
+
 // Clicking a destination supplements dragging; both use the same validation.
-const boardElement = document.getElementById('board');
 function moveTo(square) {
   const source = currentSquare;
   if (config.onDrop(source, square) === 'snapback') return;
@@ -780,18 +795,28 @@ statsPanel.addEventListener('click', (event) => {
     statsPanel.close();
 });
 
-// Resizing replaces the squares, so the focused one is focused again afterward.
 function resizeBoard() {
+  const width = boardElement.getBoundingClientRect().width;
   // A hidden board measures 0 wide, and resizing to that would empty the squares.
-  if (!document.getElementById('boardContainer').clientWidth) return;
+  if (!width) return;
+  if (width === boardWidth) {
+    // The board may still have moved, and a held drag remembers where the squares were.
+    board.cancelDrag();
+    positionRouteOverlay();
+    return;
+  }
+  boardWidth = width;
+  // Resizing replaces the squares, so the focused one is focused again afterward.
   const focused = boardElement.contains(document.activeElement)
     ? document.activeElement.closest('[data-square]')?.dataset.square
     : undefined;
   board.resize();
+  squares = findSquares();
   renderHighlights();
-  if (focused) boardElement.querySelector(`[data-square="${focused}"]`).focus();
+  positionRouteOverlay();
+  if (focused) squares.get(focused).focus();
 }
-$(window).resize(resizeBoard);
+window.addEventListener('resize', resizeBoard);
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(resizeBoard).observe(
     document.getElementById('boardContainer'),
@@ -851,119 +876,42 @@ function buildFlowGeometry(route) {
   }));
   let distance = 0;
   const steps = flowCurves(points).map((c) => {
-    const samples = [{ t: 0, length: 0 }],
-      start = distance;
-    let length = 0,
-      previous = c[0];
+    const start = distance;
+    let previous = c[0];
     for (let i = 1; i <= 48; i++) {
-      const t = i / 48,
-        p = cubicPoint(c, t);
-      length += Math.hypot(p.x - previous.x, p.y - previous.y);
-      samples.push({ t, length });
+      const p = cubicPoint(c, i / 48);
+      distance += Math.hypot(p.x - previous.x, p.y - previous.y);
       previous = p;
     }
-    function atLength(value) {
-      let lo = 0,
-        hi = samples.length - 1;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (samples[mid].length < value) lo = mid;
-        else hi = mid;
-      }
-      const a = samples[lo],
-        b = samples[hi],
-        mix = (value - a.length) / (b.length - a.length || 1);
-      return cubicPoint(c, a.t + (b.t - a.t) * mix);
-    }
-    const segments = [],
-      count = Math.ceil(length / 12);
-    for (let i = 0; i < count; i++) {
-      const from = (length * i) / count,
-        to = (length * (i + 1)) / count;
-      const a = atLength(from),
-        m = atLength((from + to) / 2),
-        b = atLength(to);
-      segments.push({
-        d: `M ${a.x} ${a.y} Q ${2 * m.x - (a.x + b.x) / 2} ${2 * m.y - (a.y + b.y) / 2} ${b.x} ${b.y}`,
-        distance: start + (from + to) / 2,
-      });
-    }
-    distance += length;
-    return { command: curveCommand(c), segments };
+    return { command: curveCommand(c), start };
   });
   return { route: [...route], curve: flowOptions.curve, points, steps };
 }
-function flowPalette(style) {
-  if (flowPalettes[style]) return flowPalettes[style];
-  const size = style === 'rainbow' ? 600 : 360,
-    colors = [];
-  for (let i = 0; i < size; i++) {
-    const wave = i / 2,
-      pulse = Math.exp(-Math.pow((wave - 110) / 24, 2));
-    colors.push(
-      style === 'rainbow'
-        ? `hsl(${wave * 1.2} 85% 73%)`
-        : style === 'white'
-          ? `rgb(${Math.round(124 + 131 * pulse)},${Math.round(167 + 88 * pulse)},${Math.round(222 + 33 * pulse)})`
-          : style === 'still'
-            ? '#ee4a1f'
-            : `rgb(${Math.round(238 + 17 * pulse)},${Math.round(74 + 96 * pulse)},${Math.round(31 + 89 * pulse)})`,
-    );
+// Each pattern starts and ends halfway through its dash, which centers every layer on the same
+// point and lets one offset move them all.
+function pulsePaths(d) {
+  let paths = '';
+  for (let layer = 0; layer < PULSE_LAYERS; layer++) {
+    // The round caps add half the line's width.
+    const reach =
+      PULSE_SPREAD * Math.sqrt(-Math.log((layer + 0.5) / PULSE_LAYERS)) -
+      flowOptions.width / 2;
+    paths += `<path d="${d}" stroke-opacity="${1 / (PULSE_LAYERS - layer)}" stroke-dasharray="${reach} ${PULSE_PERIOD - 2 * reach} ${reach} 0"/>`;
   }
-  return (flowPalettes[style] = colors);
+  return paths;
 }
-function paintFlow(time) {
-  flowFrame = 0;
-  if (!flowScene) return;
-  const animate =
-    flowOptions.animate &&
-    flowOptions.style !== 'still' &&
-    !reducedFlow.matches &&
-    !document.hidden;
-  if (animate && flowLastTime)
-    flowPhase += (Math.min(time - flowLastTime, 64) / 1000) * flowOptions.speed;
-  flowLastTime = animate ? time : 0;
-  const colors = flowPalette(flowOptions.style),
-    period = colors.length;
-  for (const segment of flowScene.segments) {
-    const index =
-        ((Math.floor((segment.distance - flowPhase) * 2) % period) + period) %
-        period,
-      color = colors[index];
-    if (segment.color !== color) {
-      segment.element.setAttribute('stroke', color);
-      segment.color = color;
-    }
-  }
-  if (animate) flowFrame = requestAnimationFrame(paintFlow);
-}
-function refreshFlowAnimation() {
-  cancelAnimationFrame(flowFrame);
-  flowFrame = 0;
-  paintFlow(performance.now());
-}
-function renderRoute() {
-  const overlay = document.getElementById('routeOverlay'),
-    realBoard = document.querySelector('.board-b72b1');
-  if (!realBoard) return;
-  const rect = realBoard.getBoundingClientRect(),
+function positionRouteOverlay() {
+  const rect = document.querySelector('.board-b72b1').getBoundingClientRect(),
     wrap = document.getElementById('boardContainer'),
     bounds = wrap.getBoundingClientRect();
-  const layout = [
-    rect.left - bounds.left - wrap.clientLeft,
-    rect.top - bounds.top - wrap.clientTop,
-    rect.width,
-    rect.height,
-  ];
-  if (overlay.dataset.layout !== layout.join(',')) {
-    overlay.dataset.layout = layout.join(',');
-    Object.assign(overlay.style, {
-      left: layout[0] + 'px',
-      top: layout[1] + 'px',
-      width: layout[2] + 'px',
-      height: layout[3] + 'px',
-    });
-  }
+  Object.assign(routeOverlay.style, {
+    left: rect.left - bounds.left - wrap.clientLeft + 'px',
+    top: rect.top - bounds.top - wrap.clientTop + 'px',
+    width: rect.width + 'px',
+    height: rect.height + 'px',
+  });
+}
+function renderRoute() {
   const destination = nextTarget;
   const route = showRoute ? routeForPosition(currentSquare, destination) : [];
   const drawingKey = `${showRoute}:${route.join(',')}:${flowOptions.curve}:${flowOptions.width}:${flowOptions.numbers}`;
@@ -976,12 +924,10 @@ function renderRoute() {
   document.getElementById('routeSummary').textContent = showRoute
     ? `Best route from ${currentSquare}: ${route.join(', ')}.`
     : '';
-  cancelAnimationFrame(flowFrame);
-  flowFrame = 0;
   if (route.length < 2) {
-    overlay.innerHTML = '';
-    flowScene = null;
-    flowLastTime = 0;
+    flowTrack.setAttribute('d', '');
+    flowPulse.innerHTML = '';
+    flowLabels.innerHTML = '';
     return;
   }
   let offset = flowGeometry?.route.indexOf(route[0]) ?? -1;
@@ -1001,17 +947,13 @@ function renderRoute() {
   const d =
     `M ${points[0].x} ${points[0].y} ` +
     remaining.map((step) => step.command).join(' ');
-  const segments = remaining
-    .flatMap((step) => step.segments)
-    .slice()
-    .reverse();
-  const paths = segments
-    .map(
-      (segment, i) =>
-        `<path data-flow-segment="${segments.length - 1 - i}" d="${segment.d}"/>`,
-    )
-    .join('');
-  const labels = flowOptions.numbers
+  flowTrack.setAttribute('d', d);
+  flowPulse.innerHTML = pulsePaths(d);
+  flowPulse.style.setProperty(
+    '--pulse-offset',
+    `${remaining[0].start - PULSE_START}px`,
+  );
+  flowLabels.innerHTML = flowOptions.numbers
     ? points
         .slice(1)
         .map(
@@ -1021,25 +963,7 @@ function renderRoute() {
         .reverse()
         .join('')
     : '';
-  overlay.innerHTML = `<path id="flowTrack" d="${d}" fill="none" stroke="#ee4a1f" stroke-opacity=".35" stroke-width="${flowOptions.width}" stroke-linecap="round" stroke-linejoin="round"/><g id="flowSegments" fill="none" stroke-width="${flowOptions.width}" stroke-linecap="round" stroke-linejoin="round">${paths}</g><g id="flowLabels">${labels}</g>`;
-  const elements = overlay.querySelectorAll('#flowSegments path');
-  flowScene = {
-    segments: segments.map((segment, i) => ({
-      element: elements[i],
-      distance: segment.distance,
-      color: null,
-    })),
-  };
-  refreshFlowAnimation();
 }
-function updateMotion() {
-  refreshFlowAnimation();
-}
-reducedFlow.addEventListener('change', updateMotion);
-document.addEventListener('visibilitychange', () => {
-  flowLastTime = 0;
-  refreshFlowAnimation();
-});
 
 document.getElementById('showRoute').addEventListener('click', () => {
   showRoute = !showRoute;
@@ -1285,8 +1209,6 @@ document.querySelectorAll('[data-stat-tip]').forEach((b) => {
   b.setAttribute('aria-haspopup', 'dialog');
   b.setAttribute('aria-expanded', 'false');
 });
-
-updateMotion();
 
 // Offline support. A new app version is applied only between games so a reload never loses a run.
 let swRegistration = null;
