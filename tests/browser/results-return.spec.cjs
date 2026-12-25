@@ -98,6 +98,8 @@ test('the board is sized for the new window when returning from results', async 
   await page.goto('/');
   await finishTour(page);
   await page.setViewportSize({ width: 1000, height: 600 });
+  // Waits until the button can be clicked and the window's resize event has run.
+  await page.locator('#closeSolved').click({ trial: true });
   // Measured in the same task as the click, before the resize observer could repair the board.
   const { board, container, square } = await page.evaluate(() => {
     /** @param {string} selector */
