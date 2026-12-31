@@ -795,3 +795,88 @@ test('a later update reloads an idle page that first installed without a control
   assert.equal(g.run('t_start'), null, 'no run blocks the reload');
   assert.equal(reloads, 1, 'later activation must load the new app code');
 });
+
+/** The text for 35 targets, each reached with the given moves over its shortest route. */
+function shared(extras, ms = 754000) {
+  const g = game();
+  return g.run(`shareText(targets.slice(1).map((target, i) => ({
+    ...target,
+    moves: target.optimal + ${JSON.stringify(extras)}[i],
+  })), ${ms})`);
+}
+const everyTarget = (extra) => Array.from({ length: 35 }, () => extra);
+
+test('the best, a middling, and a slow tour read as expected', () => {
+  assert.equal(
+    shared(everyTarget(0), 59999),
+    `Knight Puzzle · 35 targets
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+158 moves (par 158) · 0:59
+https://knightpuzzle.ihtfy.com`,
+  );
+  const middling = everyTarget(0);
+  middling[3] = 1;
+  middling[9] = 2;
+  middling[10] = 3;
+  middling[34] = 12;
+  assert.equal(
+    shared(middling),
+    `Knight Puzzle · 35 targets
+🟩🟩🟩🟨🟩🟩🟩
+🟩🟩🟨🟧🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟧
+176 moves (par 158) · 12:34
+https://knightpuzzle.ihtfy.com`,
+  );
+  assert.equal(
+    shared(everyTarget(40), 3723000),
+    `Knight Puzzle · 35 targets
+🟧🟧🟧🟧🟧🟧🟧
+🟧🟧🟧🟧🟧🟧🟧
+🟧🟧🟧🟧🟧🟧🟧
+🟧🟧🟧🟧🟧🟧🟧
+🟧🟧🟧🟧🟧🟧🟧
+1558 moves (par 158) · 1:02:03
+https://knightpuzzle.ihtfy.com`,
+  );
+});
+
+test('two routes with the same score send the same text', () => {
+  /** Plays the tour, taking `route` to the first target. */
+  const play = (route) => {
+    const g = game();
+    let at = 'h8';
+    const go = (squares) => {
+      for (const square of squares) {
+        assert.notEqual(g.run(`config.onDrop('${at}', '${square}')`), 'snapback');
+        g.advance(1000);
+        at = square;
+      }
+    };
+    go(route);
+    for (const target of safe.slice(safe.indexOf(at) + 1)) go(path(at, target));
+    return g.run('shareText(stats.slice(1), stats.at(-1).time - t_start)');
+  };
+  // Both reach f8 in 4 moves, by way of different squares.
+  const first = play(['g6', 'h8', 'g6', 'f8']);
+  const second = play(['g6', 'h4', 'g6', 'f8']);
+  assert.match(first, /\n🟨🟩{6}\n/u);
+  assert.equal(first, second);
+});
+
+test('a shared tour uses only emoji any phone draws in color, and fits one post', () => {
+  for (const extra of [0, 1, 2, 3, 99]) {
+    const text = shared(everyTarget(extra), 359999000);
+    const symbols = text.match(/[^\x20-\x7e\n·]/gu);
+    assert.equal(symbols.length, 35);
+    for (const symbol of symbols) assert.match(symbol, /^\p{Emoji_Presentation}$/u);
+    // A post counts an emoji as 2 characters, as `length` does here, and a link as 23.
+    assert.ok(text.replace(/https:\S+/, '').length + 23 < 280);
+  }
+});

@@ -106,7 +106,7 @@ export default defineConfig(
   },
   {
     // Page globals from main.js used inside page.evaluate().
-    files: ['tests/browser/results-return.spec.cjs'],
+    files: ['tests/browser/results-return.spec.cjs', 'tests/browser/share.spec.cjs'],
     languageOptions: {
       globals: {
         currentSquare: 'readonly',
