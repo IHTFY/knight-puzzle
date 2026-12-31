@@ -856,9 +856,10 @@ document.getElementById('knightVision').addEventListener('click', () => {
 });
 
 document.getElementById('closeSolved').addEventListener('click', closeSolved);
+// A page cached from before this button existed doesn't have it.
 document
   .getElementById('shareResult')
-  .addEventListener('click', () => void shareResult());
+  ?.addEventListener('click', () => void shareResult());
 document.getElementById('playAgain').addEventListener('click', () => {
   resetRun();
 });
