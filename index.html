@@ -426,8 +426,11 @@
         </aside>
         <div class="results-actions">
           <button class="action primary" id="playAgain">Play again</button
-          ><button class="action" id="closeSolved">Back to board</button>
+          ><button class="action" id="closeSolved">Back to board</button
+          ><button class="action" id="shareResult">Share</button>
         </div>
+        <!-- Outside the button, where every screen reader announces it. -->
+        <span class="sr-only" id="shareStatus" role="status"></span>
       </section>
     </div>
     <!-- Beside the game on wide screens only, 150px from its controls (styles.css). -->

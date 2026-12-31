@@ -577,6 +577,92 @@ function closeSolved() {
   boardElement.querySelector('[tabindex="0"]')?.focus();
 }
 
+const SHARE_ROW = 7;
+const SHARE_LINK = 'https://knightpuzzle.ihtfy.com';
+
+/** A square for one target: the fewest moves, up to 2 extra, or more. */
+function shareSquare({ moves, optimal }) {
+  if (moves <= optimal) return '🟩';
+  return moves <= optimal + 2 ? '🟨' : '🟧';
+}
+
+/** m:ss, or h:mm:ss from an hour. */
+function shareTime(ms) {
+  const seconds = Math.floor(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const tail = String(seconds % 60).padStart(2, '0');
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${tail}`
+    : `${minutes}:${tail}`;
+}
+
+/**
+ * The finished tour as text: a square per target in order, the facts, and the
+ * link. It names no square of the board, so it gives no route away.
+ */
+function shareText(reached, ms) {
+  const squares = reached.map(shareSquare);
+  const rows = [];
+  for (let i = 0; i < squares.length; i += SHARE_ROW)
+    rows.push(squares.slice(i, i + SHARE_ROW).join(''));
+  const total = (key) => reached.reduce((sum, target) => sum + target[key], 0);
+  return [
+    `Knight Puzzle · ${reached.length} targets`,
+    ...rows,
+    `${total('moves')} moves (par ${total('optimal')}) · ${shareTime(ms)}`,
+    SHARE_LINK,
+  ].join('\n');
+}
+
+// A sheet the player closed, or a second tap while one is open.
+const SHEET_CLOSED = ['AbortError', 'InvalidStateError'];
+
+/** Opens the share sheet: 'shared', 'closed', or 'failed'. */
+const openShareSheet = (text) =>
+  navigator.share({ text }).then(
+    () => 'shared',
+    (error) => (SHEET_CLOSED.includes(error?.name) ? 'closed' : 'failed'),
+  );
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** Uses the share sheet on a touch device, and copies anywhere else or when the sheet fails. */
+async function share(text) {
+  const sheet =
+    typeof navigator.share === 'function' &&
+    matchMedia('(pointer: coarse)').matches;
+  const outcome = sheet ? await openShareSheet(text) : 'failed';
+  return outcome === 'failed' ? copyText(text) : outcome;
+}
+
+const SHARE_LABEL_MS = 2000;
+let shareLabelTimer = null;
+
+async function shareResult() {
+  const outcome = await share(
+    // The first entry is the square the knight starts on.
+    shareText(stats.slice(1), stats.at(-1).time - t_start),
+  );
+  if (outcome !== 'copied' && outcome !== 'failed') return;
+  const button = document.getElementById('shareResult');
+  const status = document.getElementById('shareStatus');
+  button.textContent = outcome === 'copied' ? 'Copied' : 'Failed';
+  status.textContent = outcome === 'copied' ? 'Copied' : "Couldn't copy";
+  clearTimeout(shareLabelTimer);
+  shareLabelTimer = setTimeout(() => {
+    button.textContent = 'Share';
+    status.textContent = '';
+  }, SHARE_LABEL_MS);
+}
+
 const SOLVED_DELAY_MS = 500;
 
 const config = {
@@ -770,6 +856,9 @@ document.getElementById('knightVision').addEventListener('click', () => {
 });
 
 document.getElementById('closeSolved').addEventListener('click', closeSolved);
+document
+  .getElementById('shareResult')
+  .addEventListener('click', () => void shareResult());
 document.getElementById('playAgain').addEventListener('click', () => {
   resetRun();
 });
