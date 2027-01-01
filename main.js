@@ -66,7 +66,8 @@ function showAd(box, key) {
   if (!navigator.onLine) return Promise.resolve(false);
   return loadAds().then(
     () => {
-      if (!box.isConnected) return false;
+      // A blocker can answer with an empty script.
+      if (!box.isConnected || typeof window.ihtfyAds?.show !== 'function') return false;
       window.ihtfyAds.show(box, key);
       return true;
     },

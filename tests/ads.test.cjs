@@ -542,3 +542,21 @@ test('a results screen that was left stops following the window', async () => {
   assert.equal(added.length, 0);
   assert.deepEqual(shown, []);
 });
+
+test('an empty loader script resolves showAd to false and does not block later play ads', async () => {
+  delete context.window.ihtfyAds;
+  const result = showAd(box(), 'empty');
+  added[0].fire('load');
+  assert.equal(await result, false);
+  assert.deepEqual(shown, []);
+
+  // A play-rail request that sees an empty loader must not leave playPlacedAt stuck at Infinity.
+  context.startPlayAd(railBox());
+  fire('pointerdown');
+  await tick();
+  assert.deepEqual(shown, []);
+  context.window.ihtfyAds = { show: (b, key) => shown.push([b, key]) };
+  context.newPlayAd();
+  await tick();
+  assert.deepEqual(shownKeys(), [['160x600', 'play/2']]);
+});
