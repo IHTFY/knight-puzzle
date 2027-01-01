@@ -577,13 +577,12 @@ function closeSolved() {
   boardElement.querySelector('[tabindex="0"]')?.focus();
 }
 
-const SHARE_ROW = 7;
 const SHARE_LINK = 'https://knightpuzzle.ihtfy.com';
 
-/** A square for one target: the fewest moves, up to 2 extra, or more. */
-function shareSquare({ moves, optimal }) {
-  if (moves <= optimal) return '🟩';
-  return moves <= optimal + 2 ? '🟨' : '🟧';
+/** A circle for one target: the fewest moves, up to 2 extra, or more. */
+function shareCircle({ moves, optimal }) {
+  if (moves <= optimal) return '🟢';
+  return moves <= optimal + 2 ? '🟡' : '🟠';
 }
 
 /** m:ss, or h:mm:ss from an hour. */
@@ -598,14 +597,18 @@ function shareTime(ms) {
 }
 
 /**
- * The finished tour as text: a square per target in order, the facts, and the
- * link. It names no square of the board, so it gives no route away.
+ * The finished tour as text: the board with a circle on each target, the facts,
+ * and the link. It shows no order and no move, so it gives no route away.
  */
 function shareText(reached, ms) {
-  const squares = reached.map(shareSquare);
-  const rows = [];
-  for (let i = 0; i < squares.length; i += SHARE_ROW)
-    rows.push(squares.slice(i, i + SHARE_ROW).join(''));
+  const drawn = new Map(
+    reached.map((target) => [target.square, shareCircle(target)]),
+  );
+  drawn.set('d5', '👑').set(targets[0].square, '🐴');
+  // What is left are the squares the queen guards.
+  const rows = Array.from('87654321', (rank) =>
+    Array.from('abcdefgh', (file) => drawn.get(file + rank) ?? '⬛').join(''),
+  );
   const total = (key) => reached.reduce((sum, target) => sum + target[key], 0);
   return [
     `Knight Puzzle · ${reached.length} targets`,
