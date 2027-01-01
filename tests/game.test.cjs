@@ -598,6 +598,10 @@ test('rewind clears only the current leg and preserves elapsed time and complete
   assert.equal(g.run('moveCount'), 0);
   assert.equal(g.run('stats[1].moves'), 0);
   assert.equal(g.run('undoCount'), 1);
+  assert.equal(
+    g.element('gameStatus').textContent,
+    'Rewound to h8. Timer continues. 1 rewind used.',
+  );
   assert.equal(g.run('t_start'), start);
   assert.equal(g.intervals.size, 1);
   assert.equal(g.element('timerDisplay').textContent, '00:00:05');
@@ -617,6 +621,10 @@ test('rewind clears only the current leg and preserves elapsed time and complete
   assert.equal(g.run('moveCount'), 2);
   assert.equal(g.run('targetCount'), 1);
   assert.equal(g.run('undoCount'), 2);
+  assert.equal(
+    g.element('gameStatus').textContent,
+    'Rewound to f8. Timer continues. 2 rewinds used.',
+  );
   assert.equal(g.run('stats[2].rewinds'), 1);
   assert.equal(g.run('JSON.stringify(stats[1])'), completed);
   g.element('confirmReset').click();
@@ -697,6 +705,87 @@ test('app updates wait until no game is in progress', async () => {
   // Resetting applies the update.
   g.element('confirmReset').click();
   assert.equal(reloads, 1);
+});
+
+test('display settings survive a reset that reloads for a waiting update', async () => {
+  const store = new Map();
+  const sessionStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  const listeners = {};
+  let reloads = 0;
+  const registration = {
+    waiting: null,
+    addEventListener(event, handler) {
+      listeners[event] = handler;
+    },
+    update: async () => {},
+  };
+  const serviceWorker = {
+    controller: {},
+    addEventListener(event, handler) {
+      listeners[event] = handler;
+    },
+    register: async () => registration,
+  };
+  const first = game({
+    navigator: { serviceWorker },
+    location: { reload: () => reloads++ },
+    sessionStorage,
+  });
+  await new Promise(setImmediate);
+
+  first.element('queenVision').click();
+  first.element('showTarget').click();
+  first.element('knightVision').click();
+  first.element('showTimer').click();
+  first.run("config.onDrop('h8', 'g6')");
+  listeners.controllerchange();
+  assert.equal(reloads, 0);
+  first.element('confirmReset').click();
+  assert.equal(reloads, 1);
+
+  const reloaded = game({ sessionStorage });
+  assert.equal(reloaded.element('d5').classList.contains('queen-attacked'), true);
+  assert.equal(reloaded.element('f8').classList.contains('next-target'), false);
+  assert.equal(
+    reloaded.element('g6').classList.contains('knight-available'),
+    false,
+  );
+  assert.equal(reloaded.element('timerDisplay').textContent, '--:--:--');
+  assert.equal(reloaded.element('gameStatus').textContent, 'Target hidden.');
+  assert.equal(
+    reloaded.element('queenVision').attributes['aria-pressed'],
+    'true',
+  );
+  assert.equal(
+    reloaded.element('showTarget').attributes['aria-pressed'],
+    'false',
+  );
+  assert.equal(
+    reloaded.element('nextTargetButton').attributes['aria-pressed'],
+    'false',
+  );
+  assert.equal(
+    reloaded.element('knightVision').attributes['aria-pressed'],
+    'false',
+  );
+  assert.equal(
+    reloaded.element('showTimer').attributes['aria-pressed'],
+    'false',
+  );
+
+  // The handoff is one-shot, so a later fresh load starts with defaults again.
+  const fresh = game({ sessionStorage });
+  assert.equal(fresh.element('d5').classList.contains('queen-attacked'), false);
+  assert.equal(fresh.element('f8').classList.contains('next-target'), true);
+  assert.equal(
+    fresh.element('g6').classList.contains('knight-available'),
+    true,
+  );
+  assert.equal(fresh.element('timerDisplay').textContent, '00:00:00');
 });
 
 test('a waiting update is activated straight away when idle', async () => {
