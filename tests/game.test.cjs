@@ -885,7 +885,7 @@ test('a shared tour uses only emoji any phone draws in color, and fits one post'
     const symbols = text.match(/[^\x20-\x7e\n·]/gu);
     assert.equal(symbols.length, 64);
     for (const symbol of symbols) assert.match(symbol, /^\p{Emoji_Presentation}$/u);
-    // A post counts an emoji as 2 characters, as `length` does here, and a link as 23.
-    assert.ok(text.replace(/https:\S+/, '').length + 23 < 280);
+    // A post counts an emoji as 2 characters and a link as 23. `length` counts 1 or 2 per emoji.
+    assert.ok(text.replace(/https:\S+/, '').length + symbols.length + 23 < 280);
   }
 });
