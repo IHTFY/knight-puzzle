@@ -810,11 +810,14 @@ test('the best, a middling, and a slow tour read as expected', () => {
   assert.equal(
     shared(everyTarget(0), 59999),
     `Knight Puzzle · 35 targets
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
+⬛🟢🟢⬛🟢🟢⬛🐴
+🟢⬛🟢⬛🟢⬛🟢🟢
+🟢🟢⬛⬛⬛🟢🟢🟢
+⬛⬛⬛👑⬛⬛⬛⬛
+🟢🟢⬛⬛⬛🟢🟢🟢
+🟢⬛🟢⬛🟢⬛🟢🟢
+⬛🟢🟢⬛🟢🟢⬛🟢
+🟢🟢🟢⬛🟢🟢🟢⬛
 158 moves (par 158) · 0:59
 https://knightpuzzle.ihtfy.com`,
   );
@@ -826,22 +829,28 @@ https://knightpuzzle.ihtfy.com`,
   assert.equal(
     shared(middling),
     `Knight Puzzle · 35 targets
-🟩🟩🟩🟨🟩🟩🟩
-🟩🟩🟨🟧🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟧
+⬛🟡🟢⬛🟢🟢⬛🐴
+🟢⬛🟢⬛🟢⬛🟢🟢
+🟢🟢⬛⬛⬛🟢🟠🟡
+⬛⬛⬛👑⬛⬛⬛⬛
+🟢🟢⬛⬛⬛🟢🟢🟢
+🟢⬛🟢⬛🟢⬛🟢🟢
+⬛🟢🟢⬛🟢🟢⬛🟢
+🟠🟢🟢⬛🟢🟢🟢⬛
 176 moves (par 158) · 12:34
 https://knightpuzzle.ihtfy.com`,
   );
   assert.equal(
     shared(everyTarget(40), 3723000),
     `Knight Puzzle · 35 targets
-🟧🟧🟧🟧🟧🟧🟧
-🟧🟧🟧🟧🟧🟧🟧
-🟧🟧🟧🟧🟧🟧🟧
-🟧🟧🟧🟧🟧🟧🟧
-🟧🟧🟧🟧🟧🟧🟧
+⬛🟠🟠⬛🟠🟠⬛🐴
+🟠⬛🟠⬛🟠⬛🟠🟠
+🟠🟠⬛⬛⬛🟠🟠🟠
+⬛⬛⬛👑⬛⬛⬛⬛
+🟠🟠⬛⬛⬛🟠🟠🟠
+🟠⬛🟠⬛🟠⬛🟠🟠
+⬛🟠🟠⬛🟠🟠⬛🟠
+🟠🟠🟠⬛🟠🟠🟠⬛
 1558 moves (par 158) · 1:02:03
 https://knightpuzzle.ihtfy.com`,
   );
@@ -866,7 +875,7 @@ test('two routes with the same score send the same text', () => {
   // Both reach f8 in 4 moves, by way of different squares.
   const first = play(['g6', 'h8', 'g6', 'f8']);
   const second = play(['g6', 'h4', 'g6', 'f8']);
-  assert.match(first, /\n🟨🟩{6}\n/u);
+  assert.match(first, /\n⬛🟢🟢⬛🟢🟡⬛🐴\n/u);
   assert.equal(first, second);
 });
 
@@ -874,9 +883,9 @@ test('a shared tour uses only emoji any phone draws in color, and fits one post'
   for (const extra of [0, 1, 2, 3, 99]) {
     const text = shared(everyTarget(extra), 359999000);
     const symbols = text.match(/[^\x20-\x7e\n·]/gu);
-    assert.equal(symbols.length, 35);
+    assert.equal(symbols.length, 64);
     for (const symbol of symbols) assert.match(symbol, /^\p{Emoji_Presentation}$/u);
-    // A post counts an emoji as 2 characters, as `length` does here, and a link as 23.
-    assert.ok(text.replace(/https:\S+/, '').length + 23 < 280);
+    // A post counts an emoji as 2 characters and a link as 23. `length` counts 1 or 2 per emoji.
+    assert.ok(text.replace(/https:\S+/, '').length + symbols.length + 23 < 280);
   }
 });

@@ -74,7 +74,7 @@ async function shareAResult(page, options) {
 }
 
 const RESULT =
-  /^Knight Puzzle · 35 targets\n(🟩{7}\n){5}158 moves \(par 158\) · 0:0\d\nhttps:\/\/knightpuzzle\.ihtfy\.com$/u;
+  /^Knight Puzzle · 35 targets\n([⬛🟢]{7}🐴\n)([⬛🟢]{8}\n){2}⬛{3}👑⬛{4}\n([⬛🟢]{8}\n){4}158 moves \(par 158\) · 0:0\d\nhttps:\/\/knightpuzzle\.ihtfy\.com$/u;
 
 /** @param {import('@playwright/test').Page} page @param {'shared' | 'copied'} name */
 async function logged(page, name) {
