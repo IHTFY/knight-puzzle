@@ -1536,6 +1536,10 @@ td.split-cell.slow-split::before {
     right: 468px;
   }
 }
+/* The results screen carries its own ad, so the one beside the game steps aside. */
+.app.on-results ~ .play-ad {
+  display: none;
+}
 .play-ad-row {
   display: flex;
   flex-wrap: wrap;

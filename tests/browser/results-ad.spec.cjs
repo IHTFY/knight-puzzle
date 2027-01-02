@@ -289,3 +289,22 @@ test('an ad left out at the first view takes the size the window has when it sho
   expect(await page.evaluate(() => window.__ads.map((ad) => ad.size))).toEqual(['300x250']);
   await expectAllInView(page, 360, 740);
 });
+
+test('the ad beside the board steps aside while results show their own on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/?adtest=on');
+  await page.keyboard.press('Shift');
+  await expect(page.locator('#playAd')).toBeVisible();
+  await expect(page.locator('#playAdBox ins')).toHaveCount(1);
+
+  await finishTour(page);
+  await expect(page.locator('#playAd')).toBeHidden();
+  await expect(page.locator('#playAdBox ins')).toHaveCount(0);
+  await expect(page.locator('#adBox ins')).toHaveCount(1);
+  await expect(page.locator('ins')).toHaveCount(1);
+
+  await page.locator('#closeSolved').click();
+  await expect(page.locator('#solvedPanel')).toBeHidden();
+  await expect(page.locator('#adBox ins')).toHaveCount(0);
+  await expect(page.locator('#playAd')).toBeVisible();
+});

@@ -184,11 +184,14 @@ const sizeOf = (box) =>
 
 // The loader won't fill a box twice, so each ad gets a new box. The old one
 // goes even when the new one is hidden, so no ad stays on the page out of view.
-function renewPlayAd() {
+function renewPlayAd(ask = true) {
+  // A request still waiting for the loader can't fill the box that leaves now, so it doesn't count.
+  if (playPlacedAt === Infinity) playPlacedAt = -Infinity;
   playBox = renewAdBox(playBox);
   playSize = sizeOf(playBox);
   if (!playSize) return;
   playBox.dataset.adSize = playSize;
+  if (!ask) return;
   const box = playBox;
   playPlacedAt = Infinity;
   // The minute starts once the loader has been asked to place the ad; a failed
@@ -198,15 +201,24 @@ function renewPlayAd() {
   });
 }
 
+/**
+ * Gives the ad beside the board a new box when the stylesheet has changed its size: the window
+ * crossed into another ad size, or the results screen hid the rail or brought it back. A rail
+ * brought back by the results closing (`afterResults`) gets an ad only if the last one has had
+ * its minute; otherwise its box stays empty until a new run asks (newPlayAd).
+ */
+function fitPlayAd(afterResults = false) {
+  if (!playBox || sizeOf(playBox) === playSize) return;
+  renewPlayAd(!afterResults || Date.now() - playPlacedAt >= PLAY_AD_MIN_MS);
+}
+
 /** Fills `box`, beside the board, after the first tap or key press, and again whenever the window crosses into another ad size. */
 function startPlayAd(box) {
   box.dataset.adSlot = PLAY_AD_SLOT;
   firstInput.then(() => {
     playBox = box;
     renewPlayAd();
-    window.addEventListener('resize', () => {
-      if (sizeOf(playBox) !== playSize) renewPlayAd();
-    });
+    window.addEventListener('resize', () => fitPlayAd());
   });
 }
 
@@ -567,6 +579,7 @@ function showSolved() {
   document.getElementById('layout').hidden = true;
   results.hidden = false;
   document.getElementById('app').classList.add('on-results');
+  fitPlayAd();
   showScreenAd(AD_SCREEN, results, `${moveCount}/${Math.round(stats.at(-1).time)}`);
   document.getElementById('playAgain').focus();
 }
@@ -577,6 +590,7 @@ function closeSolved() {
   results.hidden = true;
   document.getElementById('layout').hidden = false;
   document.getElementById('app').classList.remove('on-results');
+  fitPlayAd(true);
   // The window may have changed size while the board was hidden.
   resizeBoard();
   boardElement.querySelector('[tabindex="0"]')?.focus();
@@ -836,8 +850,8 @@ function resetRun() {
   updateStatsDisplay();
   announceTarget();
   applyPendingUpdate();
-  newPlayAd();
   closeSolved();
+  newPlayAd();
 }
 
 document.getElementById('confirmReset').addEventListener('click', () => {
