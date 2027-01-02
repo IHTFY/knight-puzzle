@@ -175,4 +175,32 @@ test.describe('touch input', () => {
     await expect(knight(page, 'g6')).toBeVisible();
     await expect(page.locator('#moveCount')).toHaveText('1');
   });
+
+  test('lifting a second finger over a legal square does not play the dragged knight', async ({ context, page }) => {
+    const touch = await context.newCDPSession(page);
+    const from = await centerOf(knight(page, 'h8'));
+    const to = await centerOf(square(page, 'g6'));
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...from, id: 1 }],
+    });
+    await expect(ghost(page)).toBeVisible();
+    // Second finger lands and lifts over g6 while finger 1 is still holding h8.
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...from, id: 1 }, { ...to, id: 2 }],
+    });
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [{ ...to, id: 2 }],
+    });
+    await expect(page.locator('#moveCount')).toHaveText('0');
+    await expect(ghost(page)).toBeVisible();
+    // Releasing finger 1 back on h8 leaves 0 moves played.
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [{ ...from, id: 1 }],
+    });
+    await expectFreshRun(page);
+  });
 });
