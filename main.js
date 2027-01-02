@@ -720,12 +720,53 @@ const config = {
     if (finished) setTimeout(() => finished && showSolved(), SOLVED_DELAY_MS);
   },
 };
+const UPDATE_SETTINGS_KEY = 'knight-puzzle-update-settings';
+
+function saveUpdateSettings() {
+  try {
+    sessionStorage.setItem(
+      UPDATE_SETTINGS_KEY,
+      JSON.stringify({ showTargets, showTimer, showMoves, qv }),
+    );
+  } catch {
+    // Storage unavailable: proceed with the reload.
+  }
+}
+
+function restoreUpdateSettings() {
+  try {
+    const raw = sessionStorage.getItem(UPDATE_SETTINGS_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(UPDATE_SETTINGS_KEY);
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object') return;
+    if (typeof saved.showTargets === 'boolean') showTargets = saved.showTargets;
+    if (typeof saved.showTimer === 'boolean') showTimer = saved.showTimer;
+    if (typeof saved.showMoves === 'boolean') showMoves = saved.showMoves;
+    if (typeof saved.qv === 'boolean') qv = saved.qv;
+  } catch {
+    // Ignore unavailable or malformed session storage.
+  }
+}
+
 const board = Chessboard('board', config);
 const boardElement = document.getElementById('board');
 // chessboard.js replaces the squares only when it resizes.
 let squares = findSquares();
 let boardWidth = boardElement.getBoundingClientRect().width;
+restoreUpdateSettings();
+document
+  .getElementById('showTimer')
+  .setAttribute('aria-pressed', String(showTimer));
+document
+  .getElementById('queenVision')
+  .setAttribute('aria-pressed', String(qv));
+document
+  .getElementById('knightVision')
+  .setAttribute('aria-pressed', String(showMoves));
 renderHighlights();
+if (!showTargets) announceTarget();
+updateTimer();
 positionRouteOverlay();
 updateStatsDisplay();
 
@@ -1080,7 +1121,7 @@ document.getElementById('rewind').addEventListener('click', () => {
   renderHighlights();
   updateTimer();
   updateStatsDisplay();
-  statusDisplay.textContent = `Rewound to ${currentSquare}. Timer continues. ${undoCount} rewinds used.`;
+  statusDisplay.textContent = `Rewound to ${currentSquare}. Timer continues. ${undoCount} rewind${undoCount === 1 ? '' : 's'} used.`;
 });
 const howTo = document.getElementById('howTo');
 const helpCarousel = document.getElementById('helpCarousel');
@@ -1322,8 +1363,10 @@ function applyPendingUpdate() {
     launch.observe(root, { attributeFilter: ['class'] });
     return;
   }
-  if (controllerChanged) location.reload();
-  else if (swRegistration.waiting && navigator.serviceWorker.controller) {
+  if (controllerChanged) {
+    saveUpdateSettings();
+    location.reload();
+  } else if (swRegistration.waiting && navigator.serviceWorker.controller) {
     swRegistration.waiting.postMessage('skipWaiting');
   }
 }
