@@ -44,7 +44,13 @@ beforeEach(() => {
     document: {
       createElement: () => {
         const listeners = {};
-        return { addEventListener: (name, fn) => (listeners[name] = fn), fire: (name) => listeners[name](), remove() {} };
+        const el = {
+          removed: false,
+          addEventListener: (name, fn) => (listeners[name] = fn),
+          fire: (name) => listeners[name](),
+          remove() { el.removed = true; },
+        };
+        return el;
       },
       head: { appendChild: (el) => added.push(el) },
       documentElement: { classList: classes },
@@ -543,20 +549,29 @@ test('a results screen that was left stops following the window', async () => {
   assert.deepEqual(shown, []);
 });
 
-test('an empty loader script resolves showAd to false and does not block later play ads', async () => {
+test('an empty loader script resolves showAd to false and retries on a later play ad', async () => {
   delete context.window.ihtfyAds;
   const result = showAd(box(), 'empty');
+  assert.equal(added.length, 1);
   added[0].fire('load');
   assert.equal(await result, false);
+  assert.equal(added[0].removed, true);
   assert.deepEqual(shown, []);
 
-  // A play-rail request that sees an empty loader must not leave playPlacedAt stuck at Infinity.
+  // A play-rail request that sees an empty loader must clear adLoader and leave playPlacedAt unset.
   context.startPlayAd(railBox());
   fire('pointerdown');
   await tick();
+  assert.equal(added.length, 2);
+  added[1].fire('load');
+  await tick();
   assert.deepEqual(shown, []);
-  context.window.ihtfyAds = { show: (b, key) => shown.push([b, key]) };
+
   context.newPlayAd();
+  await tick();
+  assert.equal(added.length, 3);
+  context.window.ihtfyAds = { show: (b, key) => shown.push([b, key]) };
+  added[2].fire('load');
   await tick();
   assert.deepEqual(shownKeys(), [['160x600', 'play/2']]);
 });
