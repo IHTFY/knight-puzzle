@@ -31,12 +31,17 @@ const loadAds = () =>
     const script = document.createElement('script');
     script.async = true;
     script.src = ADS_LOADER;
-    script.addEventListener('load', resolve);
-    script.addEventListener('error', () => {
+    const fail = () => {
       script.remove();
       adLoader = null;
       reject(new Error('The ad loader did not load'));
+    };
+    script.addEventListener('load', () => {
+      // A blocker can answer with an empty script.
+      if (typeof window.ihtfyAds?.show !== 'function') return fail();
+      resolve();
     });
+    script.addEventListener('error', fail);
     document.head.appendChild(script);
   }));
 
@@ -66,7 +71,7 @@ function showAd(box, key) {
   if (!navigator.onLine) return Promise.resolve(false);
   return loadAds().then(
     () => {
-      if (!box.isConnected) return false;
+      if (!box.isConnected || typeof window.ihtfyAds?.show !== 'function') return false;
       window.ihtfyAds.show(box, key);
       return true;
     },
