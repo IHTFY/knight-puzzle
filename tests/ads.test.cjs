@@ -575,3 +575,42 @@ test('an empty loader script resolves showAd to false and retries on a later pla
   await tick();
   assert.deepEqual(shownKeys(), [['160x600', 'play/2']]);
 });
+
+test('hiding the rail for results clears its box and respects the minute rule on return', async () => {
+  await startAndTap();
+  assert.deepEqual(shownKeys(), [['160x600', 'play/1']]);
+
+  // Results hides the rail: the old ad box leaves the DOM.
+  railSize = [0, 0];
+  context.fitPlayAd();
+  assert.equal(shown[0][0].isConnected, false);
+
+  // Returning within a minute brings the rail size back without requesting another ad yet.
+  railSize = [160, 600];
+  now += 30_000;
+  context.fitPlayAd(true);
+  await tick();
+  assert.equal(shown.length, 1);
+
+  // Once the minute is up, a new run gets a new ad beside the board.
+  now += 30_000;
+  context.newPlayAd();
+  await tick();
+  assert.deepEqual(shownKeys(), [['160x600', 'play/1'], ['160x600', 'play/2']]);
+});
+
+test('a pending play-rail request interrupted by results does not block the rail on return', async () => {
+  context.startPlayAd(railBox());
+  fire('pointerdown');
+  await tick();
+  railSize = [0, 0];
+  context.fitPlayAd();
+  added[0].fire('load');
+  await tick();
+  assert.deepEqual(shown, []);
+
+  railSize = [160, 600];
+  context.fitPlayAd(true);
+  await tick();
+  assert.deepEqual(shownKeys(), [['160x600', 'play/2']]);
+});
